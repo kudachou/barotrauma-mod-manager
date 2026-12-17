@@ -3,7 +3,7 @@
 > 这份文档是给「下一个接手的人 / 下一个 AI 对话」看的。目标：读完它就能继续干活，
 > **不需要重新翻代码，也不需要重新推导下面已经验证过的结论**（那些结论都标了证据）。
 >
-> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总；当前工作区改动尚未 commit / push）。
+> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总）。这些改动已提交并推送到 main（功能提交 `a8ef730`）；社区风险源已部署并完成首次公开流程实测，见 §4.10。
 
 ---
 
@@ -11,8 +11,8 @@
 
 - **是什么**：替换潜渊症（Barotrauma）自带 mod 管理器的桌面工具。Electron 33 + React 18 + TS + Vite 5，无 UI 框架、手写暗色 CSS。
 - **在哪**：仓库 `D:\DSH\barotrauma-mod-manager`（工作区根是 `D:\DSH`，仓库在子目录里）。GitHub：`kudachou/barotrauma-mod-manager`。
-- **现状**：`package.json` 版本 **0.4.4**，HEAD 是 `84296af`。当前工作区带有一组未提交的 **DLC 支持 + 手动安全检查页 + 社区风险标记** 改动（含 `plugin.assembly` 插件程序集需复核规则、安全页的「已启用 / 未启用」检测范围选项、「安全白名单 / 可点击的高关注与需复核统计筛选 / 每 mod 4 条需复核折叠」，以及只读 GitHub 社区风险源、内容指纹、手动举报辅助和 GitHub Actions 汇总；尚未 commit / push）；相关自检通过，见 §4.9–§4.10。
-- **在做的事**：等用户验收此次改动。社区风险源的 Issue 表单、工作流、种子 feed 都只在本地，**尚未部署到 GitHub**，远端 Actions 没有真实跑过；上面 §6 仍有之前留下的待用户拍板的问题。
+- **现状**：`package.json` 版本 **0.4.4**。**DLC 支持 + 手动安全检查页 + 社区风险标记** 改动已提交并推送到 main（功能提交 `a8ef730`，含 `plugin.assembly` 插件程序集需复核规则、安全页的「已启用 / 未启用」检测范围选项、「安全白名单 / 可点击的高关注与需复核统计筛选 / 每 mod 4 条需复核折叠」、只读 GitHub 社区风险源、内容指纹、手动举报辅助和 GitHub Actions 汇总）。Actions 随后两次自动提交 `community/feed.json`（最新 `1865b93`，工作区已同步且干净）；相关自检通过，见 §4.9–§4.10。
+- **在做的事**：等用户验收此次改动；**Release 由用户自行推送**。社区 Issue 表单和 workflow 已在 GitHub main 生效，首次公开测试（Issue #1，已关闭清理）的 build/publish 均成功，见 §4.10；上面 §6 仍有之前留下的待用户拍板的问题。
 - **最容易踩的坑**：本机沙箱（§2）和「不许碰游戏真实文件」（§2 末尾）。
 
 ---
@@ -80,7 +80,7 @@ node scripts/compare-mod-dirs.cjs "<A>" "<B>"    # 诊断：两个 mod 目录是
 - `test-*.cjs` 用**隔离的 `userData` + 临时目录**跑真实 IPC，**不会**碰游戏目录。
 - 本次新增的 `test-dlc-security.cjs`（110 个 PASS）和 `test-security-ui.cjs`（155 个 PASS）也只用合成样本：后者把 `security:comments` IPC 换成不联网桩；不要为了「验证得真一点」去点真实工坊页面或写真实游戏目录。
   不要在仓库里写入真恶意样本或可直接执行的下载命令；规则样本用字符串拼接在临时目录里生成，跑完删除。
-- 本次新增的 `test-community-risk.cjs`（52 PASS）不联网；`test-community-ui.cjs`（38 PASS）把 `security:community:get` 和 `security:comments` 换成合成桩，`security:fingerprint` 包装真实指纹实现并计数，`shell:openExternal` 也换成记录 URL 的桩，不打开浏览器。旧的 `test-security-ui.cjs` 增加了「社区 feed 不可用」桩，仍为 155 PASS。**没有对真实 GitHub Actions、raw 地址或提交 Issue 做端到端验证**；不要为测试真的发 Issue、push 或写真实 userData。
+- 本次新增的 `test-community-risk.cjs`（52 PASS）不联网；`test-community-ui.cjs`（38 PASS）把 `security:community:get` 和 `security:comments` 换成合成桩，`security:fingerprint` 包装真实指纹实现并计数，`shell:openExternal` 也换成记录 URL 的桩，不打开浏览器。旧的 `test-security-ui.cjs` 增加了「社区 feed 不可用」桩，仍为 155 PASS。这些自动测试本身不访问真实 GitHub；真实远端流程的首次手测记录见 §4.10。**不要在日常自动测试里发 Issue、push 或写真实 userData。**
 - 临时目录统一走 `scripts/_tmpdir.cjs` 的 `freshDir()`。以前每个脚本都在模块顶层
   `rmSync` 固定目录，上一次跑被强行中断时 Chromium 的 GPU 缓存还锁着，`rmSync` 抛的
   EPERM 没人接，会弹「主进程崩溃」错误框（`force: true` 只压得住"文件不存在"）。
@@ -444,7 +444,7 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - 分享格式：`FORMAT = 'bmm-modlist'`，支持 xml / json / 纯文本三种；导入时能从任意文本里挖
   （`id=`、`?id=`、行首裸数字）并去重，挖不到就报错。
 
-### 4.9 手动安全检查与 DLC（本次新增，尚未提交）
+### 4.9 手动安全检查与 DLC（已提交并推送到 main）
 
 **DLC**
 - 识别 `<gameDir>/DLC/<folder>/filelist.xml`（`config.classifyDlcPath` / `readAppliedPackages`）；`LocalMods/DLC/...`、`Installed/DLC/...` 不算 DLC。filelist 里的 XML 实体会解码（`Home &amp; Harbor Expansion` → `Home & Harbor Expansion`）。
@@ -473,7 +473,7 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - **真实只读复测（`plugin.assembly` 补充后）**：当前启用 4 个内容包 / 1371 文件，汇总 0 high / 5 medium / 0 info；`local:DlcCheckPass` 命中 1 条 `plugin.assembly`（`PluginInfo.xml`，excerpt 为 `Windows/Server/DlcCheckPassServer.dll · Windows/Client/DlcCheckPassClient.dll`），官方 `dlc:Home & Harbor` 未命中，LuaCsForBarotrauma 仍为原来的 4 条需复核、`[X.E.R.B]…` 0 条。最终构建重新打开后的真实界面复扫摘要同为 4 个内容包 / 1371 文件 / 高关注 0 / 需复核 5 / 提示 0。
 - **真实未启用只读复测（scope 选项）**：用自动检测到的真实路径（显式传入 `os.homedir()/AppData/Local`，因为纯 Node 环境没有 `LOCALAPPDATA`，否则 Installed 会变相对路径）跑 `scanSecurity(s, {scope:'disabled'})`：133 个内容包（106 个已订阅未启用的工坊包 + 1 个仅 Installed 残留 + 26 个本地未启用；已启用 2 工坊 + 1 本地 + 1 DLC 被排除），全部 `scanned`，读取 8336 个文件 / 159,064,746 字节（约 152 MB），耗时约 9.2 秒；汇总 4 high / 85 medium / 0 info。该次不联网、不写盘；真实 `enabled` 同一路径复测仍为 4 包 / 1371 文件 / 0 high / 5 medium / 0 info。未启用报告有 2 个包触发 `stats.truncated`（管理器自带的安装包样本，条目超过 12000 上限）；这不是扫描错误，界面会显示「结果不完整」。注意 `dofile` / `dotnet.file-write` 等 medium 多为正常写法，不能当风险结论；`dotnet.assembly` 的高关注样本也可能是注释误报，需要人工看。
 
-+### 4.10 社区风险标记自动汇总（本次新增，尚未提交、尚未部署到 GitHub）
+### 4.10 社区风险标记自动汇总（已提交、已部署并完成首次公开流程实测）
 
 - **边界与目标**：玩家在浏览器里的公开 GitHub Issue 表单举报；管理器只读固定 `community/feed.json`、按内容指纹核对并显示「社区多人举报」，不是病毒或人工确认，不增删本地命中数、不删 mod、不阻止启动。软件**没有**内嵌举报表单、上传/提交/投票 IPC，也没有 GitHub 写令牌。管理器额外的 IPC 只有 `security:community:get` 和 `security:fingerprint`（preload：`getSecurityCommunityFeed(force?)`、`securityModFingerprint(dir)`）；没有 `submitReport` 之类的通道。
 - **文件链路**：`.github/ISSUE_TEMPLATE/community-risk-report.yml` → 公开 Issue 正文的 `### 报告格式` 等字段 → `.github/workflows/community-risk.yml` 的 `build`（`scripts/community-feed.cjs --out "$RUNNER_TEMP/community-feed/feed.json"`）→ artifact `community-feed` → `publish` 只 `git add -- community/feed.json` 后提交。工作流顶层 `permissions: {}`，`build` 仅 `contents: read` + `issues: read`，`publish` 仅 `contents: write`；一个 concurrency group、不取消进行中运行。Issue 的 title/body 从不插入 `run`、提交信息或日志；commit message 固定。需要真实 push 到默认分支后 GitHub 才会显示表单/运行 Actions。
@@ -484,7 +484,8 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - **指纹**：`electron/services/modfingerprint.js` 纯 Node、只读、无第三方依赖。`ALGORITHM='bmm-behavior-v1'`，种子字符串 `bmm-behavior-v1\0` + 稳定排序的相对路径和内容做 SHA-256；扩展名集合与 security 的 TEXT/BINARY/EXECUTABLE 一致（lua/cs/xml/json/cfg/dll/exe/jar 等）完整流式纳入内容，其它纯资源仅 `resource\0相对路径\0size\0`，因此复制到别的安装路径同值，换封面不变，改脚本/配置/程序集或改名会变。上限 `maxEntries:50000`、`maxHashedBytes:512MB`，超限/缺失/读取时大小变化抛带 code 的错误；不返回假指纹。这不是整目录归档校验和，也不判断行为；算法或扩展名集合改变必须升级算法版本。
 - **UI 语义**：`SecurityView` 进入时自动调用 community get（不自动本地扫描）；「刷新风险源」是 force；`runScan` 重新读取 feed，新扫描完成后清指纹并在需要时按需计算（换范围也清）。只为 `report.mods` 中 `source==='workshop'`、`state==='scanned'` 且工坊 ID 在**当前客户端有效条目**的 workshopIds 中、未被白名单隐藏的 mod 计算指纹；按完整指纹查 active entry（工坊 ID 相同但内容变化不标）。卡片顶部独立显示「社区多人举报」、独立账号数、最近时间和证据 `#N` 按钮（`api.openExternal` 到该 Issue）；面板显示来源（network/cache/stale/unavailable）、阈值/窗口、有效标记数、已匹配 mod 数和错误，不计入本地高/中/提示。详情默认折叠的「社区风险举报（手动）」有工坊 ID、可选指纹、复制（有缓存用缓存、没有按需算，写 `navigator.clipboard` 后只显示成功提示）和打开 GitHub 表单；没有自动填表/提交。所有新增文案在 `src/i18n/security.ts` 的 zh/en。
 - **自检/验证**：`node scripts/test-community-risk.cjs` 52 PASS（确定/复制/资源不变/脚本变化/改名；Issue Form 解析和拒绝普通/错误格式/未确认；同账号去重、阈值、关闭/过期/未来、issueNumbers 上限；feed 畸形拒绝、窗口过滤；网络成功写缓存、TTL、force、失败/坏 JSON last-good、无缓存/过大/坏 schema；GitHub API 桩）。Electron `scripts/test-community-ui.cjs` 38 PASS（隔离 userData+合成游戏和真实指纹；进入不扫描不指纹；扫描后只读有效候选；命中/不符/过期；统计仍为 0；Issue/表单只 openExternal；stale 保留、不可用清标记但本地报告仍在、恢复不重算；复制指纹=真实算法且 D 未命中按需计算）。旧 `test-security-ui.cjs` 155 PASS（新增 feed 不可用桩）；`test-dlc-security.cjs` 110 PASS；`test-backend.cjs` 361 PASS；`pnpm exec tsc --noEmit`、`pnpm build` 通过。用临时 js-yaml 检查了表单/工作流语法、labels 与 parser 的类别一致、权限拆分，以及种子 feed 合法（检查后删除临时脚本）；查看过修复后构建的 before-scan / matched / stale 截图无溢出，截图目录已删。
-- **未验证 / 注意**：工作区全部改动尚未 commit/push，GitHub Actions 没有真实运行，raw URL 在远端可能仍是 404 或旧文件，Issue Form 没在 GitHub 页面上真实提交过（合成 Issue 正文按 GitHub Issue Forms 输出形状解析）。首次启用须 push 并允许 Actions 的 `GITHUB_TOKEN` 写默认分支；分支保护拒绝时 publish 失败。没有 feed 签名/密钥轮换或人工审核队列；信任来自固定 HTTPS GitHub raw、仓库写权限和严格 schema，多账号刷票/仓库或账号被攻破无法完全防住。误举报可通过关闭 Issue 撤销，过期由窗口移除；没有永久黑名单/申诉判决。
+- **首次公开实测（2026-12-17 UTC）**：用户确认后把功能提交 `a8ef730` 推到 main，GitHub 注册 workflow `Community risk feed` 为 active。用 `gh issue create` 创建公开测试 [Issue #1](https://github.com/kudachou/barotrauma-mod-manager/issues/1)，标题明确标「仅测试」，工坊 ID 为 20 个 9、指纹为全 0，类别「其他可疑行为」，依据栏注明是合成夹具非真实举报；本地 `parseCommunityReport` 对该 GitHub API 返回对象为 ok（作者 `kudachou`，User）。**仅一个 GitHub 账号，按设计低于阈值**：`issues.opened` 自动运行 [50098648577](https://github.com/kudachou/barotrauma-mod-manager/actions/runs/50098648577)，build 与 publish 都 success，build 日志 `community-feed: 0 flagged fingerprints from 1 open issues (threshold=3, windowDays=90)`，publish 产生自动提交 `3b2cf01` 更新 `community/feed.json`（`generatedAt: 2026-12-17T16:16:35.077Z`, `entries: []`）。给 #1 加结果评论并关闭后，`issues.closed` 自动运行 [50099136179](https://github.com/kudachou/barotrauma-mod-manager/actions/runs/50099136179) 也 build/publish success，日志 `0 flagged fingerprints from 0 open issues`，又产生自动提交 `1865b93`（`generatedAt: 2026-12-17T16:18:47.663Z`, `entries: []`）。两次运行均有非阻断的 Node.js 20 action deprecation annotation。之后 raw URL 用 Node/Python HTTPS 实际取到 200 和上述 JSON；本地 `getCommunityRiskFeed({force:true})` 返回 `available:true,source:'network',entries:0` 并写入可读的 last-good 临时缓存。本地 main 已快进到 `1865b93` 且与 origin 同步，工作区干净；没有创建 tag、没有构建安装包或发布 Release。
+- **未验证 / 注意**：这次测试 Issue 是用 `gh issue create` 按表单字段格式写的，不是在浏览器里真实点击 GitHub Issue Form 提交；一个账号不足以触发发布（阈值路径 live 未到，卡片标记只在隔离 Electron 合成测试验证过），没有用三个真实 GitHub 账号刷票验证。没有 feed 签名/密钥轮换或人工审核队列；信任来自固定 HTTPS GitHub raw、仓库写权限和严格 schema，多账号刷票/仓库或账号被攻破无法完全防住。误举报可通过关闭 Issue 撤销，过期由窗口移除；没有永久黑名单/申诉判决。当前 `generatedAt` 每次运行都会变，即便 `entries` 不变也会产生新的 feed 提交（已观察到上述两次），属现有设计行为，但长期会产生每天/每事件的提交噪音。
 
 ---
 
