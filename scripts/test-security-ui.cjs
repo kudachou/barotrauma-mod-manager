@@ -254,6 +254,20 @@ const READ_STATE = [
   '    commentsMeta: (q(".security-comment-meta") || {}).textContent || "",',
     '    commentText: Array.from(document.querySelectorAll(".security-mod .security-comment")).map((el) => el.textContent || "").join(" | "),',
     '    commentOpen: !!q(".security-mod .security-comment.comment-open"),',
+    '    commentClosed: !!q(".security-mod .security-comment.comment-closed"),',
+    '    commentClosedBadgeCount: document.querySelectorAll(".security-mod .badge.comment-category").length,',
+    '    commentCategory: (() => {',
+    '      const el = q(".security-no-comments-category");',
+    '      if (!el) return null;',
+    '      const b = el.querySelector(".security-no-comments-filter");',
+    '      return {',
+    '        cls: String(el.className || ""),',
+    '        text: (el.textContent || "").trim(),',
+    '        count: ((el.querySelector(".security-no-comments-count") || {}).textContent || "").trim(),',
+    '        desc: ((el.querySelector(".security-no-comments-desc") || {}).textContent || "").trim(),',
+    '        filter: b ? { text: (b.textContent || "").trim(), pressed: b.getAttribute("aria-pressed") } : null',
+    '      };',
+    '    })(),',
     '    commentError: (q(".security-comment-error") || {}).textContent || ""',
 '  };',
 '})()'
@@ -283,6 +297,7 @@ app.whenReady().then(async () => {
     // 后端评论区网络逻辑已有注入 fetch 的单元测试；这里把 IPC 改为不联网的桩，
     // 只验证「安全页手动点击后才请求」「只把已扫描工坊 mod 的 id 传过去」与结果显示。
     const commentRequests = [];
+    let commentState = 'open';
     ipcMain.removeHandler('security:comments');
     ipcMain.handle('security:comments', async (_evt, ids) => {
       commentRequests.push(Array.isArray(ids) ? ids.slice() : ids);
@@ -290,7 +305,7 @@ app.whenReady().then(async () => {
       return {
         checkedAt: now,
         results: (Array.isArray(ids) ? ids : []).map((id) => ({
-          id, state: 'open', reason: null, fetchedAt: now, cached: false, error: null
+          id, state: commentState, reason: null, fetchedAt: now, cached: false, error: null
         }))
       };
     });
@@ -497,6 +512,11 @@ app.whenReady().then(async () => {
       state.commentText.includes('评论区可见') && state.commentText.includes('页面上有评论区标记') &&
       state.commentText.includes('这不能说明评论内容可信'), '工坊卡片显示评论区状态与参考提示（不能说评论可信）');
     ok(!!state && !state.commentText.includes('来自缓存'), '桩返回的未缓存结果不会谎称来自缓存');
+    ok(!!state && !!state.commentCategory && state.commentCategory.cls.includes('is-ready') &&
+      !state.commentCategory.cls.includes('has-items') && state.commentCategory.count === '0 个工坊 mod' &&
+      state.commentCategory.filter === null && state.commentClosedBadgeCount === 0 &&
+      state.commentCategory.desc.includes('无法确认') && state.commentCategory.desc.includes('不计入此类别'),
+      '评论区可见（open）不归入「未开评论区」：类别存在但计数为 0，无筛选按钮或卡片徽标');
     ok(!!state && state.limitsText.includes('不执行代码') && state.limitsText.includes('不反编译 DLL/EXE') &&
       state.limitsText.includes('PluginInfo 声明') && state.limitsText.includes('可能漏报'),
       '底部局限说明：不执行、不反编译、仅按 PluginInfo 声明报告、可能漏报/误报');
@@ -984,6 +1004,83 @@ app.whenReady().then(async () => {
       reentered.scopeButtons[0].checked === 'true' && reentered.scopeButtons[1].checked === 'false' &&
       reentered.scopeLabel === '检测范围',
       '再进入安全页恢复空状态和默认已启用范围，不会自动重扫');
+
+    /* ---------- 新类别：未开评论区（独立于高关注 / 需复核的优先检查提醒） ---------- */
+    commentState = 'closed';
+    ok(await clickSecurityBtn('开始检测'), '把评论状态桩切为 closed 后再次点「开始检测」');
+    state = await waitState((s) => !!s.summary && s.busy !== 'true' && !!s.commentCategory && s.commentCategory.cls.includes('is-ready'));
+    ok(!!state && state.summary === true && state.busy !== 'true' && state.commentsMeta.includes('评论区检测时间'),
+      'closed 评论结果返回并显示评论区检测时间');
+    ok(!!state && JSON.stringify(state.stats) === JSON.stringify([
+      { value: '5', label: '内容包' }, { value: '11', label: '已读取文件' },
+      { value: '1', label: '高关注' }, { value: '2', label: '需复核' }, { value: '0', label: '提示' }
+    ]) && JSON.stringify(state.statButtons) === JSON.stringify([
+      { value: '1', label: '高关注', pressed: 'false', disabled: false },
+      { value: '2', label: '需复核', pressed: 'false', disabled: false }
+    ]) && state.findingsCount === 3,
+      '「未开评论区」不并入高关注或需复核：静态统计仍为 1 / 2 / 0，不增加 finding 数');
+    const closedWs = state.cards.find((c) => c.name === 'Workshop UI Sample');
+    ok(!!state && state.commentClosed && !state.commentOpen && state.commentClosedBadgeCount === 1 &&
+      !!closedWs && closedWs.cls.includes('has-no-comments-category') && closedWs.cls.includes('tone-clear') &&
+      !closedWs.cls.includes('tone-high') && closedWs.badges.includes('未开评论区') &&
+      closedWs.text.includes('未见评论区（可能已关闭）') && closedWs.text.includes('不代表已确认病毒'),
+      '仅工坊样本卡片标为「未开评论区」提醒类别，仍保留 tone-clear 与谨慎说明，不被伪装成高关注 finding');
+    const category = state.commentCategory;
+    ok(!!category && category.cls.includes('has-items') && category.cls.includes('is-ready') &&
+      category.count === '1 个工坊 mod' && category.desc.includes('建议先打开工坊页检查') &&
+      category.desc.includes('不等于已确认病毒或恶意') && category.filter &&
+      category.filter.text === '只看未开评论区' && category.filter.pressed === 'false' &&
+      state.commentHintText.includes('未开评论区') && state.commentHintText.includes('不等于已确认恶意'),
+      '摘要下方显示独立「未开评论区」类别：1 个工坊 mod、优先检查说明和只看按钮；评论区说明同步更新');
+    await extraShot('comment-category-closed');
+    await js('(() => { const el = document.querySelector(".security-mod.has-no-comments-category"); if (el) el.scrollIntoView({ block: "center" }); return true; })()');
+    await sleep(250);
+    await extraShot('comment-category-closed-card');
+
+    ok(await js('(() => { const b = document.querySelector(".security-no-comments-filter"); if (!b) return false; b.click(); return true; })()'),
+      '点「只看未开评论区」类别筛选');
+    state = await waitState((s) => !!s.commentCategory && !!s.commentCategory.filter && s.commentCategory.filter.pressed === 'true');
+    ok(!!state && state.cardCount === 1 && state.cards[0].name === 'Workshop UI Sample' && state.findingsCount === 0 &&
+      state.statButtons.every((b) => b.pressed === 'false' && !b.disabled) &&
+      state.filterStatus === '仅显示：未开评论区 · 1 个内容包 / 0 条命中' &&
+      state.commentCategory.cls.includes('has-items') && state.commentCategory.filter.pressed === 'true',
+      '只看此类别只保留未见评论区的工坊样本（即使静态 finding 为 0），筛选状态 / aria-pressed 正确');
+
+    ok(await clickStat('高关注'), '未开评论区筛选激活时再点「高关注」');
+    state = await waitState((s) => s.statButtons[0].pressed === 'true' && !!s.commentCategory && !!s.commentCategory.filter && s.commentCategory.filter.pressed === 'true');
+    const bothHigh = state.cards.find((c) => c.name === 'UI Test Mod');
+    const bothClosed = state.cards.find((c) => c.name === 'Workshop UI Sample');
+    ok(!!state && state.cardCount === 2 && state.findingsCount === 1 &&
+      !!bothHigh && JSON.stringify(bothHigh.findingSeverities) === JSON.stringify(['high']) &&
+      !!bothClosed && bothClosed.findingCount === 0 && bothClosed.cls.includes('has-no-comments-category') &&
+      state.filterStatus === '仅显示：高关注 + 未开评论区 · 2 个内容包 / 1 条命中' &&
+      JSON.stringify(state.stats.map((x) => x.value)) === JSON.stringify(['5', '11', '1', '2', '0']),
+      '两个类别可同时筛选：高关注 mod 只显示 high 静态命中，未开评论区 mod 照常保留提醒，全局统计不变');
+
+    ok(await clickFilterClear(), '用通用「清除筛选」同时取消两个类别');
+    state = await waitState((s) => s.cardCount === 5 && s.findingsCount === 3 && !!s.commentCategory && !!s.commentCategory.filter && s.commentCategory.filter.pressed === 'false');
+    ok(state.cardCount === 5 && state.findingsCount === 3 && state.filterStatus === '' &&
+      state.statButtons.every((b) => b.pressed === 'false') && state.commentCategory.cls.includes('has-items') &&
+      state.commentCategory.count === '1 个工坊 mod' && state.commentCategory.filter.text === '只看未开评论区' &&
+      state.commentCategory.filter.pressed === 'false',
+      '清除筛选恢复全部 5 个内容包；未开评论区类别仍在，筛选按钮回到未按下状态');
+
+    ok(await clickAddWhitelist('workshop:2222222222'), '将该未开评论区的工坊样本加入白名单');
+    state = await waitState((s) => s.cardCount === 4 && s.whitelistCount === '1' && s.commentClosedBadgeCount === 0 && s.commentCategory === null);
+    ok(state.cardCount === 4 && state.commentClosedBadgeCount === 0 && state.commentCategory === null &&
+      !state.cards.some((c) => c.name === 'Workshop UI Sample') &&
+      JSON.stringify(state.stats.map((x) => x.value)) === JSON.stringify(['4', '9', '1', '2', '0']),
+      '加入白名单后该工坊样本和它的「未开评论区」类别一起隐藏，不改变静态命中统计');
+
+    ok(await clickWhitelistSummary(), '展开白名单准备移出该工坊样本');
+    state = await waitState((s) => s.whitelistOpen === true);
+    ok(await clickWhitelistRemove('workshop:2222222222'), '从白名单移出未见评论区的工坊样本');
+    state = await waitState((s) => s.cardCount === 5 && !s.whitelistPanel && !!s.commentCategory);
+    ok(state.cardCount === 5 && !state.whitelistPanel && state.commentClosedBadgeCount === 1 &&
+      state.commentCategory.cls.includes('has-items') && state.commentCategory.count === '1 个工坊 mod' &&
+      state.commentCategory.filter && state.commentCategory.filter.pressed === 'false' &&
+      state.findingsCount === 3 && JSON.stringify(state.stats.map((x) => x.value)) === JSON.stringify(['5', '11', '1', '2', '0']),
+      '移出白名单后「未开评论区」类别和卡片徽标立即恢复，提醒状态仍然独立于静态 finding');
 
     ok(errors.length === 0, '渲染进程没有报错', errors.join(' | '));
   } catch (e) {

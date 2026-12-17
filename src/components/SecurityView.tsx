@@ -58,6 +58,10 @@ const SEV_KEYS: Record<SecuritySeverity, TKey> = {
 
 const SEV_ORDER: SecuritySeverity[] = ['high', 'medium', 'info'];
 const FILTERABLE_SEVERITIES: SecuritySeverity[] = ['high', 'medium'];
+/** 「未开评论区」是独立的页面结构提醒类别，不是静态扫描严重度。 */
+const NO_COMMENTS_FILTER = 'no-comments' as const;
+type SecurityAttentionFilter = SecuritySeverity | typeof NO_COMMENTS_FILTER;
+const FILTER_LABEL_ORDER: SecurityAttentionFilter[] = ['high', 'medium', NO_COMMENTS_FILTER];
 /** 每个 mod 默认最多展示的需复核命中；高关注 / 提示不受折叠影响。 */
 const REVIEW_PREVIEW = 4;
 const COMMUNITY_REPO_URL = 'https://github.com/kudachou/barotrauma-mod-manager';
@@ -243,6 +247,7 @@ function ModCard({
   const tone = toneOf(m);
   const scanned = m.state === 'scanned';
   const commentApplicable = m.source === 'workshop' && scanned;
+  const commentsClosed = commentApplicable && comment?.state === 'closed';
   const selectable = canWhitelistMod(m);
 
   // 先把严重度筛选应用到命中列表，再对需复核做每 mod 的 4 条预览。
@@ -268,7 +273,8 @@ function ModCard({
         'security-mod tone-' +
         tone.cls +
         (selected && selectionMode ? ' is-selected' : '') +
-        (communityEntry ? ' has-community-risk' : '')
+        (communityEntry ? ' has-community-risk' : '') +
+        (commentsClosed ? ' has-no-comments-category' : '')
       }
       data-mod-key={m.key}
     >
@@ -292,6 +298,11 @@ function ModCard({
             <div className="security-mod-name">{m.name}</div>
             <div className="security-mod-meta">
               <span className={'badge src-' + m.source}>{t(SOURCE_KEYS[m.source])}</span>
+              {commentsClosed && (
+                <span className="badge comment-category">
+                  {t('security.comments.category.label')}
+                </span>
+              )}
               {m.modVersion && <span className="badge ver">v{m.modVersion}</span>}
               {m.folder && m.folder !== m.name && (
                 <span className="security-mod-folder">{m.folder}</span>
@@ -638,7 +649,7 @@ export default function SecurityView() {
   const [whitelistBusy, setWhitelistBusy] = useState(false);
   const [selectingWhitelist, setSelectingWhitelist] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  const [severityFilter, setSeverityFilter] = useState<SecuritySeverity[]>([]);
+  const [attentionFilter, setAttentionFilter] = useState<SecurityAttentionFilter[]>([]);
   const [expandedReview, setExpandedReview] = useState<string[]>([]);
   const [community, setCommunity] = useState<SecurityCommunityState | null>(null);
   const [communityLoading, setCommunityLoading] = useState(false);
@@ -753,7 +764,7 @@ export default function SecurityView() {
   function resetResultInteractions() {
     setSelectingWhitelist(false);
     setSelectedKeys([]);
-    setSeverityFilter([]);
+    setAttentionFilter([]);
     setExpandedReview([]);
   }
 
@@ -851,14 +862,14 @@ export default function SecurityView() {
     }
   }
 
-  function toggleSeverity(s: SecuritySeverity) {
-    setSeverityFilter((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
+  function toggleAttentionFilter(s: SecurityAttentionFilter) {
+    setAttentionFilter((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
     setSelectedKeys([]);
     setExpandedReview([]);
   }
 
-  function clearSeverityFilter() {
-    setSeverityFilter([]);
+  function clearAttentionFilters() {
+    setAttentionFilter([]);
     setSelectedKeys([]);
     setExpandedReview([]);
   }
@@ -879,28 +890,44 @@ export default function SecurityView() {
   const whitelistKeys = new Set(whitelistItems.map((e) => e.key));
   // 报告保留原始命中；界面只统计和展示未在用户白名单里的 mod。移出白名单会立即重新出现。
   const activeMods = report ? report.mods.filter((m) => !whitelistKeys.has(m.key)) : [];
+  const reportScope: SecurityScope = report?.scope === 'disabled' ? 'disabled' : 'enabled';
+  const commentsEnabled = reportScope === 'enabled';
+  const commentById = new Map<string, SecurityCommentResult>();
+  if (comments) for (const r of comments.results) commentById.set(r.id, r);
+  // 只有已启用的已扫描工坊 mod 才有评论区检查结果；其余来源、未启用范围、
+  // open / unknown / 检测失败都不归入「未开评论区」。它是单独类别，不改原始严重度计数。
+  const isClosedCommentMod = (m: SecurityScanMod): boolean =>
+    commentsEnabled &&
+    m.source === 'workshop' &&
+    m.state === 'scanned' &&
+    commentById.get(m.id)?.state === 'closed';
+  const closedCommentCount = activeMods.filter(isClosedCommentMod).length;
+  const activeSeverities = attentionFilter.filter(
+    (s): s is SecuritySeverity => s !== NO_COMMENTS_FILTER
+  );
   const visibleCounts: Record<SecuritySeverity, number> = { high: 0, medium: 0, info: 0 };
   let visibleFileCount = 0;
   for (const m of activeMods) {
     visibleFileCount += m.stats.scannedFiles;
     for (const s of SEV_ORDER) visibleCounts[s] += m.counts[s] || 0;
   }
-  const filteredMods = activeMods.filter(
-    (m) => severityFilter.length === 0 || severityFilter.some((s) => m.counts[s] > 0)
+  // 类别之间是并集：例如「高关注 + 未开评论区」会同时列出两类 mod。
+  // 若同时选了严重度，卡片内仍只显示命中所选严重度的静态 finding。
+  const filteredMods = activeMods.filter((m) =>
+    attentionFilter.length === 0 ||
+    attentionFilter.some((s) =>
+      s === NO_COMMENTS_FILTER ? isClosedCommentMod(m) : (m.counts[s] || 0) > 0
+    )
   );
   let filteredFindingCount = 0;
   for (const m of filteredMods) {
     for (const f of m.findings) {
-      if (severityFilter.length === 0 || severityFilter.includes(f.severity)) {
+      if (activeSeverities.length === 0 || activeSeverities.includes(f.severity)) {
         filteredFindingCount++;
       }
     }
   }
   const hasWorkshop = activeMods.some((m) => m.source === 'workshop' && m.state === 'scanned');
-  const reportScope: SecurityScope = report?.scope === 'disabled' ? 'disabled' : 'enabled';
-  const commentsEnabled = reportScope === 'enabled';
-  const commentById = new Map<string, SecurityCommentResult>();
-  if (comments) for (const r of comments.results) commentById.set(r.id, r);
   const filteredSelectable = filteredMods.filter(canWhitelistMod);
   const allFilteredSelected =
     filteredSelectable.length > 0 &&
@@ -916,9 +943,16 @@ export default function SecurityView() {
       if (entry) communityByMod.set(m.key, entry);
     }
   }
-  const filterLevels = SEV_ORDER.filter((s) => severityFilter.includes(s))
-    .map((s) => t(SEV_KEYS[s]))
+  const filterLevels = FILTER_LABEL_ORDER.filter((s) => attentionFilter.includes(s))
+    .map((s) => t(s === NO_COMMENTS_FILTER ? 'security.comments.category.label' : SEV_KEYS[s]))
     .join(' + ');
+  const noCommentsFilterActive = attentionFilter.includes(NO_COMMENTS_FILTER);
+  const commentsCategoryState = comments ? 'ready' : commentsError ? 'error' : 'checking';
+  const commentsCategoryMessage = comments
+    ? t(closedCommentCount > 0 ? 'security.comments.category.desc' : 'security.comments.category.zero')
+    : commentsError
+      ? t('security.comments.category.error')
+      : t('security.comments.category.loading');
 
   return (
     <div className="security" aria-busy={scanning}>
@@ -1059,7 +1093,7 @@ export default function SecurityView() {
             {SEV_ORDER.map((s) => {
               const count = visibleCounts[s];
               if (FILTERABLE_SEVERITIES.includes(s)) {
-                const pressed = severityFilter.includes(s);
+                const pressed = attentionFilter.includes(s);
                 return (
                   <button
                     key={s}
@@ -1070,7 +1104,7 @@ export default function SecurityView() {
                     aria-pressed={pressed}
                     title={t('security.filter.hint')}
                     disabled={count === 0 && !pressed}
-                    onClick={() => toggleSeverity(s)}
+                    onClick={() => toggleAttentionFilter(s)}
                   >
                     <span className="security-stat-value">{count}</span>
                     <span className="security-stat-label">{t(SUMMARY_KEYS[s])}</span>
@@ -1089,6 +1123,44 @@ export default function SecurityView() {
             })}
           </div>
 
+          {commentsEnabled && hasWorkshop && activeMods.length > 0 && (
+            <section
+              className={
+                'security-no-comments-category' +
+                (closedCommentCount > 0 ? ' has-items' : '') +
+                ' is-' + commentsCategoryState
+              }
+              aria-label={t('security.comments.category.label')}
+            >
+              <div className="security-no-comments-main">
+                <div className="security-no-comments-head">
+                  <span className="security-no-comments-title">
+                    {t('security.comments.category.label')}
+                  </span>
+                  <span className="security-no-comments-count">
+                    {comments
+                      ? t('security.comments.category.count', { count: closedCommentCount })
+                      : commentsError
+                        ? '—'
+                        : '…'}
+                  </span>
+                </div>
+                <div className="security-no-comments-desc">{commentsCategoryMessage}</div>
+              </div>
+              {comments && (closedCommentCount > 0 || noCommentsFilterActive) && (
+                <button
+                  type="button"
+                  className="btn sm security-no-comments-filter"
+                  aria-pressed={noCommentsFilterActive}
+                  title={t('security.comments.category.filterHint')}
+                  onClick={() => toggleAttentionFilter(NO_COMMENTS_FILTER)}
+                >
+                  {t('security.comments.category.filter')}
+                </button>
+              )}
+            </section>
+          )}
+
           {report.mods.length === 0 ? (
             <div className="security-empty">
               <IconShield size={30} />
@@ -1106,7 +1178,7 @@ export default function SecurityView() {
             <>
               <div className="security-results-bar">
                 <div className="security-filter-state">
-                  {severityFilter.length > 0 ? (
+                  {attentionFilter.length > 0 ? (
                     <>
                       <span className="security-filter-status">
                         {t('security.filter.status', {
@@ -1118,7 +1190,7 @@ export default function SecurityView() {
                       <button
                         type="button"
                         className="security-filter-clear"
-                        onClick={clearSeverityFilter}
+                        onClick={clearAttentionFilters}
                       >
                         {t('security.filter.clear')}
                       </button>
@@ -1233,7 +1305,7 @@ export default function SecurityView() {
                         key={m.key + ':' + i}
                         m={m}
                         comment={commentById.get(m.id)}
-                        activeSeverities={severityFilter}
+                        activeSeverities={activeSeverities}
                         reviewExpanded={expandedReview.includes(m.key)}
                         onToggleReview={() => toggleReview(m.key)}
                         selectionMode={selectingWhitelist}

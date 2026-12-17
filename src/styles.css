@@ -20,6 +20,7 @@
   --warn: #fbbf24;
   --danger: #fb7185;
   --info: #60a5fa;
+  --comment-category: #fb923c;
   --radius: 14px;
   --radius-sm: 9px;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -2437,6 +2438,104 @@ select.input option {
 .security-stat-btn:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+/* 「未开评论区」是提醒优先检查的独立类别，复用最上方警告配色但不同于高关注红和需复核黄。 */
+.security-no-comments-category {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.security-no-comments-category.has-items {
+  border-color: rgba(251, 146, 60, 0.34);
+  border-left-color: var(--comment-category);
+  background: linear-gradient(90deg, rgba(251, 146, 60, 0.11), rgba(251, 146, 60, 0.035));
+}
+
+.security-no-comments-main {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.security-no-comments-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.security-no-comments-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.security-no-comments-count {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.security-no-comments-category.has-items .security-no-comments-title,
+.security-no-comments-category.has-items .security-no-comments-count {
+  color: #fdba74;
+}
+
+.security-no-comments-desc {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.security-no-comments-category.has-items .security-no-comments-desc {
+  color: var(--text-2);
+}
+
+.security-no-comments-filter {
+  flex: none;
+}
+
+.security-no-comments-filter[aria-pressed='true'] {
+  border-color: var(--comment-category);
+  background: rgba(251, 146, 60, 0.12);
+  color: #fed7aa;
+  box-shadow: inset 0 0 0 1px var(--comment-category);
+}
+
+/* 卡片标题与评论状态用同一类别色；卡片仍按静态扫描结果决定 tone，不改原始风险计数。 */
+.security-mod.has-no-comments-category {
+  border-color: rgba(251, 146, 60, 0.38);
+}
+
+.badge.comment-category {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.34);
+}
+
+.security-mod.has-no-comments-category .security-comment.comment-closed {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(251, 146, 60, 0.24);
+  border-left: 3px solid var(--comment-category);
+  border-radius: 8px;
+  background: rgba(251, 146, 60, 0.055);
+}
+
+.security-mod.has-no-comments-category .badge.comment-closed {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.3);
 }
 
 .security-empty {

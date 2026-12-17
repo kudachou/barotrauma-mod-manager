@@ -3,7 +3,7 @@
 > 这份文档是给「下一个接手的人 / 下一个 AI 对话」看的。目标：读完它就能继续干活，
 > **不需要重新翻代码，也不需要重新推导下面已经验证过的结论**（那些结论都标了证据）。
 >
-> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总）。这些改动已提交并推送到 main（功能提交 `a8ef730`）；社区风险源已部署并完成首次公开流程实测，见 §4.10。
+> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总）。这些改动已提交并推送到 main（功能提交 `a8ef730`）；社区风险源已部署并完成首次公开流程实测，见 §4.10；随后新增独立的「未开评论区」提醒类别，已随本次改动提交并推送到 main，见 §4.11。
 
 ---
 
@@ -11,7 +11,7 @@
 
 - **是什么**：替换潜渊症（Barotrauma）自带 mod 管理器的桌面工具。Electron 33 + React 18 + TS + Vite 5，无 UI 框架、手写暗色 CSS。
 - **在哪**：仓库 `D:\DSH\barotrauma-mod-manager`（工作区根是 `D:\DSH`，仓库在子目录里）。GitHub：`kudachou/barotrauma-mod-manager`。
-- **现状**：`package.json` 版本 **0.4.4**。**DLC 支持 + 手动安全检查页 + 社区风险标记** 改动已提交并推送到 main（功能提交 `a8ef730`，含 `plugin.assembly` 插件程序集需复核规则、安全页的「已启用 / 未启用」检测范围选项、「安全白名单 / 可点击的高关注与需复核统计筛选 / 每 mod 4 条需复核折叠」、只读 GitHub 社区风险源、内容指纹、手动举报辅助和 GitHub Actions 汇总）。Actions 随后两次自动提交 `community/feed.json`（最新 `1865b93`，工作区已同步且干净）；相关自检通过，见 §4.9–§4.10。
+- **现状**：`package.json` 版本 **0.4.4**。**DLC 支持 + 手动安全检查页 + 社区风险标记** 改动已提交并推送到 main（功能提交 `a8ef730`，含 `plugin.assembly` 插件程序集需复核规则、安全页的「已启用 / 未启用」检测范围选项、「安全白名单 / 可点击的高关注与需复核统计筛选 / 每 mod 4 条需复核折叠」、只读 GitHub 社区风险源、内容指纹、手动举报辅助和 GitHub Actions 汇总）。Actions 随后两次自动提交 `community/feed.json`（最新 `1865b93`，工作区已同步且干净）；相关自检通过，见 §4.9–§4.10。随后又实现了独立于静态风险计数的「未开评论区」提醒类别（`test-security-ui.cjs` 172 PASS），已随本次改动提交并推送到 main，见 §4.11。
 - **在做的事**：等用户验收此次改动；**Release 由用户自行推送**。社区 Issue 表单和 workflow 已在 GitHub main 生效，首次公开测试（Issue #1，已关闭清理）的 build/publish 均成功，见 §4.10；上面 §6 仍有之前留下的待用户拍板的问题。
 - **最容易踩的坑**：本机沙箱（§2）和「不许碰游戏真实文件」（§2 末尾）。
 
@@ -62,7 +62,7 @@ pnpm exec electron scripts/shots.cjs             # 界面截图 + 滚动/交互�
 pnpm exec electron scripts/test-desc-scroll.cjs  # 工坊描述真的能滚（发真实滚轮事件）
 pnpm exec electron scripts/test-apply-ui.cjs     # 应用到游戏：点一次界面就刷新（15）
 pnpm exec electron scripts/test-saves-ui.cjs     # 存档页（32）
-pnpm exec electron scripts/test-security-ui.cjs  # 本次：安全页手动触发、两范围、白名单单个/批量/持久化、筛选、4↔5 折叠、只读、DLC 展示、评论区不联网桩（155 PASS）
+pnpm exec electron scripts/test-security-ui.cjs  # 安全页手动触发、两范围、白名单单个/批量/持久化、筛选、4↔5 折叠、只读、DLC 展示、评论区不联网桩（含「未开评论区」类别后 172 PASS）
 pnpm exec electron scripts/test-community-ui.cjs # 本次：社区风险面板、扫描后按指纹匹配/不符/过期、证据链接、离线降级、复制指纹；社区/评论/外链 IPC 用合成桩（38 PASS，隔离目录）
 pnpm exec electron scripts/test-sync-ui.cjs      # 工坊更新同步进游戏（28）
 pnpm exec electron scripts/test-share-ui.cjs     # 合集导入导出 + 未订阅清单（16）
@@ -319,7 +319,7 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 | `components/CollectionsView.tsx`（26 KB） | 合集编排、应用到游戏、导入导出、未订阅过滤 |
 | `components/BrowseView.tsx`、`BrowseDetailModal.tsx` | 浏览工坊 |
 | `components/SavesView.tsx` | 存档反查 |
-| `components/SecurityView.tsx`（+ `i18n/security.ts`） | 独立安全检查页：只点按钮才扫描；自管状态，离开页面重置；检测范围「已启用 / 未启用」、免责声明、规则命中、评论区状态、局限说明；安全白名单（单个 / 批量 / 移出）、高关注与需复核统计筛选、需复核默认 4 条折叠 |
+| `components/SecurityView.tsx`（+ `i18n/security.ts`） | 独立安全检查页：只点按钮才扫描；自管状态，离开页面重置；检测范围「已启用 / 未启用」、免责声明、规则命中、独立「未开评论区」提醒类别（可筛选，不并入静态严重度）、评论区状态、局限说明；安全白名单（单个 / 批量 / 移出）、高关注与需复核统计筛选、需复核默认 4 条折叠 |
 | `components/SyncModal.tsx` | 同步到游戏（计划 → 执行 → 进度） |
 | `components/ShareModal.tsx` | 分享/导入合集 |
 | `components/SettingsView.tsx`、`BackupModal.tsx`、`UpdateBanner.tsx`、`Sidebar.tsx`、`Toasts.tsx`、`Icons.tsx` | 其余 |
@@ -458,15 +458,15 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - `scanSecurity` 返回 `{ generatedAt, durationMs, scope, available, reason, mods, counts, fileCount, limits }`；每个包 `{ key, source, id, folder, name, modVersion, gameVersion, path, state, error, findings, counts, stats }`。状态：`scanned` / `missing` / `failed`（未知路径为 unknown 包）。未启用报告聚合后按「高关注 → 需复核 → 提示 → 无命中 → 非 scanned」排序（同级保持库顺序），方便在几百个包里先看命中；已启用报告保持 config 加载顺序。
 - 只读、不执行任何 mod 代码、不写盘、不跟随符号链接；规则 30 条，分 `high` / `medium` / `info`，导出 `RULE_SEVERITIES`。文本按扩展名匹配；DLL/EXE 只搜高信号字面量（不反编译）。`plugin.assembly` 是独立声明检查：只对本地 / 工坊内容包，按 `filelist.xml` 的 `<PluginInfo file=…>` → 清单里的 `<MainAssemblyInfo assemblypath=…>` 解析；把 mod 内实际存在且属于二进制扩展的程序集按清单汇总为一条 `medium`，`excerpt` 列相对路径。忽略 XML 注释、缺失文件、重复引用、`../` / 绝对路径 / UNC / URL；不读 mod 外文件，不评价程序集行为。官方 DLC 来源不套用此规则（官方 DLC 自带程序集，避免误报）。`file.executable`、`config.path-outside`（仅 filelist / plugininfo / modconfig）、`file.masquerade` 是文件名 / 内容启发式，不要描述成「确认恶意」。
 - 限制都在 `LIMITS` 并把截断写进 `stats.truncated`：每包最多 12000 条目、文本 8 MB、二进制 24 MB、每包最多 160 条 findings、摘录 240 字符、每条最多 5 个行号。摘要里的 `fileCount` / `counts` 是各包汇总。
-- 工坊评论区：`parseCommentSection(html)` 只看页面结构 —— 有 `commentthread_comment` / `commentthread_commentarea` 类或 `id="commentthread_..."` → `open`；有 `workshopItemTitle` 但没有评论标记 → `closed`（`no-comment-markup`）；空响应 / 非正常条目页 → `unknown`（`empty-response` / `no-item-page`）。**不解析评论内容，不下风险结论。**
+- 工坊评论区：`parseCommentSection(html)` 只看页面结构 —— 有 `commentthread_comment` / `commentthread_commentarea` 类或 `id="commentthread_..."` → `open`；有 `workshopItemTitle` 但没有评论标记 → `closed`（`no-comment-markup`）；空响应 / 非正常条目页 → `unknown`（`empty-response` / `no-item-page`）。**不解析评论内容，也不把 `closed` 当作确认恶意。** 界面把已启用范围内已扫描工坊 mod 的 `closed` 单独归入「未开评论区」提醒类别（§4.11）；`open` / `unknown` / 网络失败 / 未启用范围均不计入，也不改变 `counts.high`。
 - `checkComments(ids, options)`：只接受最多 50 个纯数字 id、去重、可注入 `fetchText`（测试都用它，不联网）；默认懒加载 `workshopsync.fetchText` 请求 `https://steamcommunity.com/sharedfiles/filedetails/?id=<id>`。`open` / `closed` 写 `<cacheDir>/comments.json`（version 1，TTL 10 分钟）；`unknown` 和网络错误不缓存；异常变成 `unknown/network-error` 不向上抛。`force:true` 绕过缓存。
-- 自检：`test-dlc-security.cjs`（110 PASS）覆盖 30 条规则全命中（含 `plugin.assembly` 的 filelist 引用、实体解码、去重、缺失/注释/越界排除、DLC 来源排除）、行号/次数聚合、截断、只读不变、DLC 名称/保留/去重/幂等、评论区解析与缓存/force/TTL/错误/上限，以及 scope 默认值/非法值、未启用枚举（本地 / 订阅工坊 / 仅 Installed 残留 / 订阅缺 Installed）、已启用与 DLC 排除、影响汇总、排序和 config 不可用；`test-security-ui.cjs`（155 PASS）覆盖进入不自动扫描、范围二选一、默认已启用、切换范围清空旧报告且不自动扫描、按钮后才请求、DLC 展示、命中与干净结论、插件程序集需复核的 UI 展示、未启用本地/工坊样本的扫描与排序展示、未启用不请求评论区、只读、评论区（IPC 用不联网桩）。`SecurityView` 的评论区只对 `enabled` 报告调用，`report.scope === 'disabled'` 时显示「只做离线扫描」的说明；切换范围会递增序号作废旧评论区异步结果，且扫描中禁用范围按钮。
+- 自检：`test-dlc-security.cjs`（110 PASS）覆盖 30 条规则全命中（含 `plugin.assembly` 的 filelist 引用、实体解码、去重、缺失/注释/越界排除、DLC 来源排除）、行号/次数聚合、截断、只读不变、DLC 名称/保留/去重/幂等、评论区解析与缓存/force/TTL/错误/上限，以及 scope 默认值/非法值、未启用枚举（本地 / 订阅工坊 / 仅 Installed 残留 / 订阅缺 Installed）、已启用与 DLC 排除、影响汇总、排序和 config 不可用；`test-security-ui.cjs`（随后 172 PASS，见 §4.11）覆盖进入不自动扫描、范围二选一、默认已启用、切换范围清空旧报告且不自动扫描、按钮后才请求、DLC 展示、命中与干净结论、插件程序集需复核的 UI 展示、未启用本地/工坊样本的扫描与排序展示、未启用不请求评论区、只读、评论区（IPC 用不联网桩）。`SecurityView` 的评论区只对 `enabled` 报告调用，`report.scope === 'disabled'` 时显示「只做离线扫描」的说明；切换范围会递增序号作废旧评论区异步结果，且扫描中禁用范围按钮。
 - **未验证 / 注意**：没有对真实 Steam 页面做联网检查（页面结构变化可能让结果变成 `closed` 或 `unknown`，都只是线索）；没有在真实启用 DLC 的配置上点应用或启动游戏；真实 config 仅只读。不要在仓库里写入真恶意样本或完整下载命令；合成样本只在临时目录生成并已清空。
 - **安全白名单 / 筛选 / 折叠（本次追加）**：
   - 存储 `electron/services/securitywhitelist.js`：`<userData>/security/whitelist.json` 为 `{version:1, items:[{key,name,addedAt}]}`。key 仅接受 `workshop:<数字>` / `local:<目录名>` / `dlc:<目录名>`；add 接收数组、按 key 去重并保留旧 `addedAt`、可更新显示名、单次上限 5000；remove 接收 key 数组；没有文件 / JSON 损坏时读成空名单，写入失败会抛回渲染层显示错误。主进程 `security:whitelist:get/add/remove` 只把主进程拼出的路径交给 service，渲染层只传 key/name，不传路径。`src/api.ts` mock 有同名内存实现和类型 `SecurityWhitelistEntry`。
   - UI 语义：扫描报告仍是原始的完整数据；`SecurityView` 把白名单 key 命中的 mod 从 `activeMods` 里去掉后重算内容包数、读取文件数和三类命中数，白名单本身不会修改扫描、评论检查或任何 mod 文件。白名单全局不分范围；移出后原报告立刻重新显示（无需重扫）；名单里已不存在于当前报告的项目也能删。只有 `state === 'scanned'` 且来源为 local / workshop 的卡片才有加入按钮；`unknown` / missing / failed / DLC 不提供。全部当前内容包都被隐藏时显示专用空状态，并保留白名单入口。评论请求仍按原始报告的工坊 mod 发（避免移出白名单后旧评论状态丢失）。
   - 单个「加入白名单」在卡片头部；「批量加入白名单」只对 `filteredMods` 中可加入的项显示复选框，可逐项勾选 / 「全选当前结果」/「取消批量选择」；全选只取当前筛选结果。切换严重度筛选、开始新扫描或换范围会清空选择与展开状态；加入成功退出勾选模式并清空已选。展示 / 保存顺序来自 IPC 返回的名单；白名单面板是原生 `<details>`，默认折叠，逐项「移出」显示名称、key 和带名称的 `aria-label`。
-  - 筛选：`severityFilter: SecuritySeverity[]`，仅 `高关注` / `需复核` 两个统计框是 `<button aria-pressed>`；点击独立切换，可同时选两类，命中条件是对应 `counts[s] > 0`，卡片只列所选严重度的 findings。顶部统计数字仍是白名单后的全局值（不随筛选改变）；下方状态写「仅显示：… · N 个内容包 / M 条命中」。再次点同一按钮或点「清除筛选」取消。数量归零且未激活时按钮 disabled；已激活的按钮即使数量变成 0 仍可点击取消。筛选后无内容包时显示空状态。
+  - 筛选：原状态名由 `severityFilter` 泛化为 `attentionFilter: (SecuritySeverity | 'no-comments')[]`。`高关注` / `需复核` 两个统计框仍是 `<button aria-pressed>`；点击独立切换，可同时选，条件是对应 `counts[s] > 0`，卡片只列所选严重度的 findings。「未开评论区」另用摘要下方的独立按钮切换（§4.11）。顶部统计数字仍是白名单后的全局值（不随筛选改变）；下方状态写「仅显示：… · N 个内容包 / M 条命中」（M 是当前实际展示的静态 finding 数，不含评论状态类别本身）。再次点同一按钮或点「清除筛选」取消全部类别。数量归零且未激活时严重度按钮 disabled；已激活的按钮即使数量变成 0 仍可点击取消。筛选后无内容包时显示空状态。
   - 折叠：`REVIEW_PREVIEW = 4`，仅对 `severity === 'medium'` 的 findings；先按当前严重度筛选，再对需复核计数，每个 mod 默认最多显示前 4 条；总数 > 4 才出现 `<button class="security-fold-toggle" aria-expanded>`「展开其余 N 条需复核」/「收起需复核」。高关注、提示不受影响；展开状态 `expandedReview` 在父组件，按 `m.key`，新扫描 / 换范围 / 切换筛选时清空，评论异步回来不变。筛选状态里的命中数包含被折叠的命中（例如 5 条需复核 mod 折叠时显示 4 条，但状态行写 9 条总命中）。
   - 自检：`test-dlc-security.cjs` 新增 18 项白名单存储用例（缺文件、批量去重/幂等、名称清理、倒盘重读、移除、损坏 JSON 容错、畸形条目、错误输入上限；共 110 PASS）；`test-security-ui.cjs` 共 155 PASS，新增启用范围筛选按钮 / 清除、单个白名单 / 统计重算 / 离开重进持久化 / 重扫后仍隐藏 / 移出恢复，未启用范围 5 条 vs 4 条的折叠边界（含同一卡高关注不被折叠）、筛选与折叠组合、筛选变更清空展开、批量勾选 / 全选当前结果 / 取消 / 加入 / 移出、全部白名单专用空状态及逐个移出恢复，并检查写入隔离 `userData/security/whitelist.json`。测试夹具追加了两个未启用本地样本（`uidisabledmany`：1 high + 5 medium / 6 file；`uidisabledfour`：4 medium / 5 file），所以该合成未启用报告从 3 包 / 5 文件变成 5 包 / 16 文件 / 3 high / 9 medium；真实游戏目录未动。
 - **最终验证（白名单 / 筛选 / 折叠）**：`pnpm exec tsc --noEmit`、`pnpm build` 通过；`node scripts/test-dlc-security.cjs` 110 PASS；Electron `scripts/test-security-ui.cjs` 155 PASS（隔离 userData）；`node scripts/test-backend.cjs` 361 PASS。另在隔离 Electron 中查看了白名单展开、启用范围筛选提示、未启用范围 high+medium 复合并筛选下的折叠卡片截图，未发现布局异常。没有对真实 userData 写白名单，真实目录只读；未实测人工点击真实大报告（133 包 / 85 条需复核）下的滚动与性能。
@@ -486,6 +486,14 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - **自检/验证**：`node scripts/test-community-risk.cjs` 52 PASS（确定/复制/资源不变/脚本变化/改名；Issue Form 解析和拒绝普通/错误格式/未确认；同账号去重、阈值、关闭/过期/未来、issueNumbers 上限；feed 畸形拒绝、窗口过滤；网络成功写缓存、TTL、force、失败/坏 JSON last-good、无缓存/过大/坏 schema；GitHub API 桩）。Electron `scripts/test-community-ui.cjs` 38 PASS（隔离 userData+合成游戏和真实指纹；进入不扫描不指纹；扫描后只读有效候选；命中/不符/过期；统计仍为 0；Issue/表单只 openExternal；stale 保留、不可用清标记但本地报告仍在、恢复不重算；复制指纹=真实算法且 D 未命中按需计算）。旧 `test-security-ui.cjs` 155 PASS（新增 feed 不可用桩）；`test-dlc-security.cjs` 110 PASS；`test-backend.cjs` 361 PASS；`pnpm exec tsc --noEmit`、`pnpm build` 通过。用临时 js-yaml 检查了表单/工作流语法、labels 与 parser 的类别一致、权限拆分，以及种子 feed 合法（检查后删除临时脚本）；查看过修复后构建的 before-scan / matched / stale 截图无溢出，截图目录已删。
 - **首次公开实测（2026-12-17 UTC）**：用户确认后把功能提交 `a8ef730` 推到 main，GitHub 注册 workflow `Community risk feed` 为 active。用 `gh issue create` 创建公开测试 [Issue #1](https://github.com/kudachou/barotrauma-mod-manager/issues/1)，标题明确标「仅测试」，工坊 ID 为 20 个 9、指纹为全 0，类别「其他可疑行为」，依据栏注明是合成夹具非真实举报；本地 `parseCommunityReport` 对该 GitHub API 返回对象为 ok（作者 `kudachou`，User）。**仅一个 GitHub 账号，按设计低于阈值**：`issues.opened` 自动运行 [50098648577](https://github.com/kudachou/barotrauma-mod-manager/actions/runs/50098648577)，build 与 publish 都 success，build 日志 `community-feed: 0 flagged fingerprints from 1 open issues (threshold=3, windowDays=90)`，publish 产生自动提交 `3b2cf01` 更新 `community/feed.json`（`generatedAt: 2026-12-17T16:16:35.077Z`, `entries: []`）。给 #1 加结果评论并关闭后，`issues.closed` 自动运行 [50099136179](https://github.com/kudachou/barotrauma-mod-manager/actions/runs/50099136179) 也 build/publish success，日志 `0 flagged fingerprints from 0 open issues`，又产生自动提交 `1865b93`（`generatedAt: 2026-12-17T16:18:47.663Z`, `entries: []`）。两次运行均有非阻断的 Node.js 20 action deprecation annotation。之后 raw URL 用 Node/Python HTTPS 实际取到 200 和上述 JSON；本地 `getCommunityRiskFeed({force:true})` 返回 `available:true,source:'network',entries:0` 并写入可读的 last-good 临时缓存。本地 main 已快进到 `1865b93` 且与 origin 同步，工作区干净；没有创建 tag、没有构建安装包或发布 Release。
 - **未验证 / 注意**：这次测试 Issue 是用 `gh issue create` 按表单字段格式写的，不是在浏览器里真实点击 GitHub Issue Form 提交；一个账号不足以触发发布（阈值路径 live 未到，卡片标记只在隔离 Electron 合成测试验证过），没有用三个真实 GitHub 账号刷票验证。没有 feed 签名/密钥轮换或人工审核队列；信任来自固定 HTTPS GitHub raw、仓库写权限和严格 schema，多账号刷票/仓库或账号被攻破无法完全防住。误举报可通过关闭 Issue 撤销，过期由窗口移除；没有永久黑名单/申诉判决。当前 `generatedAt` 每次运行都会变，即便 `entries` 不变也会产生新的 feed 提交（已观察到上述两次），属现有设计行为，但长期会产生每天/每事件的提交噪音。
+
+### 4.11 独立的「未开评论区」提醒类别（已实现并提交到 main）
+
+- **需求取舍**：最初讨论过把未见评论区并入高关注；用户随后明确改为新增独立类别「未开评论区」，提醒玩家第一时间检查。它是产品层面的优先检查提醒，不是「未开评论区 = 高概率病毒」的统计结论；仓内没有支持该概率的证据，界面也不写这种论断。正常条目页缺失评论标记也可能是页面改版、年龄门槛等造成。
+- **纯前端派生，无新 IPC / 存储 / 请求**：仅 `scope === 'enabled'` 的报告中，未被白名单隐藏、`source === 'workshop'`、`state === 'scanned'`，且同 id 的 `security:comments` 结果为 `closed` 的 mod 归入此类别。`open`、`unknown`（空响应、非正常条目页、限流/网络错误、单条 error）、检测中、扫描 missing/failed、非工坊、未启用范围均不计入。`report.mods[].counts` / `findings` 与 `security.js` 的原始解析、缓存、阈值完全没改；高关注 / 需复核 / 提示统计和 `toneOf` 仍只由静态规则决定，类别不增加 finding。
+- **界面（`SecurityView.tsx` / `styles.css`）**：摘要下方新增独立橙色 `security-no-comments-category` 提醒区。等待评论结果时计数 `…`；评论失败且无结果时 `—` 并说明暂不能列出；有结果时显示 `N 个工坊 mod`，大于 0 时 `has-items` 高亮并出现 `只看未开评论区` 按钮；为 0 时保留中性类别说明（`unknown` 不计入）。点击按钮设 `aria-pressed` 并筛出类别 mod；`open` 时为零且无按钮。工坊卡片元信息加橙色 `comment-category` 徽标，卡片加 `has-no-comments-category` 类，评论区的 `comment-closed` 状态块也改用橙色说明「单独归入……提醒优先检查，不代表已确认病毒」。卡片仍保留静态 tone（可能仍是未命中），类别不是风险等级。评论面板的通用说明、免责声明、底部局限、白名单说明及中英文 `security.comments.category.*` 已同步；明确写着建议先打开工坊页检查、可能误判、不等于感染概率或确诊。
+- **筛选与白名单**：`attentionFilter` 为 `SecuritySeverity | 'no-comments'` 数组；高/需按钮与独立类别按钮都是并集。`activeSeverities` 只含所选的严重度；仅选类别时不缩窄静态 finding，所选类别与高/需同时激活时，卡片仍只显示所选的严重度 findings。清除筛选、重扫、换范围会清空状态；评论异步回来只更新类别显示，不破坏其他筛选。类别计数由 `activeMods` 派生，所以把 closed 工坊样本加入白名单会同时封存其徽标 / 提醒；隐藏最后一个已扫描工坊时提醒区也不显示；移出后无需重扫即恢复。白名单后仍按原报告请求评论（为撤销隐藏保留结果）。
+- **验证（本轮实测）**：`pnpm exec tsc --noEmit`、`pnpm build` 通过；`node scripts/test-backend.cjs` 361 PASS / 0 FAIL；`node scripts/test-dlc-security.cjs` 110 PASS / 0 FAIL；隔离 Electron `scripts/test-security-ui.cjs` **172 PASS / 0 FAIL**（不联网 comments 桩；先前 open 为 155 PASS，本轮新增 17 项与类别有关的断言）；`scripts/test-community-ui.cjs` 38 PASS / 0 FAIL。新增 UI 覆盖：open 为 0 不入类；closed 后独立显示且静态统计仍 5 / 11 / 1 / 2 / 0、finding 仍 3 条、工坊卡片仍是 `tone-clear`；橙色徽标和谨慎文案；仅类别筛选只留该 mod（finding 0 也显示）；与高关注同时筛选为 2 个内容包 / 1 条静态命中、不混入 medium；清除筛选恢复 5 个且按钮 aria-pressed=false；加入白名单后从 5 包 / 11 文件变 4 包 / 9 文件、类别及徽标隐藏；移出立即恢复。测试用隔离 userData、临时游戏目录和合成样本，只读 config 未变；截图确认为橙色类别条（摘要下方）和工坊卡片徽标 / 说明，没有溢出。没有用真实 Steam closed 页面重测，也不声称已证明关闭评论区与病毒的因果关系。
 
 ---
 

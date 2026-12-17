@@ -5,7 +5,7 @@
 export const securityZh = {
   'security.disclaimerTitle': '结果仅供参考，不是安全结论',
   'security.disclaimerBody':
-    '这个页面只做离线的确定性静态扫描，并按页面结构查看工坊评论区是否可见。命中的只是可疑写法或线索，不能证明 mod 安全或有恶意；未命中也不代表没有后门或病毒。它不会执行 mod 代码，也不会自动拦截或阻止启动游戏。',
+    '这个页面只做离线的确定性静态扫描，并按页面结构查看工坊评论区是否可见。命中的只是可疑写法或线索，不能证明 mod 安全或有恶意；未命中也不代表没有后门或病毒。工坊正常条目页未发现评论区标记时，会单独归入「未开评论区」类别提醒你先检查；这也只是线索，不代表已确认病毒。它不会执行 mod 代码，也不会自动拦截或阻止启动游戏。',
   'security.scanBtn': '开始检测',
   'security.rescanBtn': '重新检测',
   'security.scanning': '正在扫描…',
@@ -16,7 +16,7 @@ export const securityZh = {
   'security.scope.hint.enabled': '当前范围：config_player.xml 里启用的本地 / 工坊 / DLC 内容包。',
   'security.scope.hint.disabled': '当前范围：本地与工坊 Mod 库里未启用的内容包（不含 DLC，不查询评论区）。',
   'security.manualHint':
-    '只在你点按钮时运行。开始检测会读取所选范围的内容包文件；只对已启用范围中已扫描的工坊 mod 查看 Steam 公开页面的评论区状态（不登录、不读取评论内容）。',
+    '只在你点按钮时运行。开始检测会读取所选范围的内容包文件；只对已启用范围中已扫描的工坊 mod 查看 Steam 公开页面的评论区状态（不登录、不读取评论内容）。正常条目页未见评论区标记的工坊 mod 会单独归入「未开评论区」类别；这只是提醒，不等于已确认恶意。',
   'security.emptyTitle': '还没有检测结果',
   'security.emptyHint': '点「开始检测」手动运行一次。检测不会自动发生。',
   'security.scanFailedTitle': '检测没能完成',
@@ -50,7 +50,7 @@ export const securityZh = {
   'security.whitelist.title': '安全白名单',
   'security.whitelist.manageHint': '查看或移出',
   'security.whitelist.desc':
-    '白名单只是你的本地标记，不代表这些 mod 真的安全。名单内的 mod 仍会被扫描，但命中会从统计和结果列表中忽略；移出后会立即恢复显示。',
+    '白名单只是你的本地标记，不代表这些 mod 真的安全。名单内的 mod 仍会被扫描，但命中及「未开评论区」归类会从统计和结果列表中忽略；移出后会立即恢复显示。',
   'security.whitelist.add': '加入白名单',
   'security.whitelist.addOne': '将「{name}」加入白名单',
   'security.whitelist.bulk': '批量加入白名单',
@@ -66,7 +66,7 @@ export const securityZh = {
   'security.whitelist.allHidden': '当前检测结果中的内容包都已加入白名单',
   'security.whitelist.allHiddenHint': '可在上方「安全白名单」中展开并移出，移出后会立即恢复显示。',
 
-  'security.filter.hint': '点击「高关注」或「需复核」统计框可筛选，两项可同时选，再点一次取消。',
+  'security.filter.hint': '点击「高关注」或「需复核」统计框可筛选，两项可同时选，再点一次取消；「未开评论区」也有独立的筛选按钮，可和严重度类别同时生效。',
   'security.filter.status': '仅显示：{levels} · {mods} 个内容包 / {findings} 条命中',
   'security.filter.clear': '清除筛选',
   'security.filter.empty': '当前筛选条件下没有可显示的内容包',
@@ -85,11 +85,11 @@ export const securityZh = {
 
   'security.limits.title': '这次检测没有覆盖什么',
   'security.limits.body':
-    '不执行代码、不查在线信誉、不分析评论内容；不反编译 DLL/EXE，只对本地/工坊内容包按 PluginInfo 声明报告实际存在的插件程序集，不判断其行为；官方 DLC 的内置程序集不按这条规则提示。未启用范围只做离线静态扫描，不查询工坊评论区。不解压压缩包，不扫描图片/音频等媒体。规则只是文本或二进制字符串匹配，可能漏报，也可能把正常代码误报成线索。白名单只是本地的隐藏标记，不会改变检测结论，也不会验证 mod 是否真的安全。',
+    '不执行代码、不查在线信誉、不分析评论内容；正常工坊条目页没有评论区标记时，按页面结构单独归入「未开评论区」提醒类别，可能由关闭评论、页面改版或年龄门槛造成，不代表已确认恶意。不反编译 DLL/EXE，只对本地/工坊内容包按 PluginInfo 声明报告实际存在的插件程序集，不判断其行为；官方 DLC 的内置程序集不按这条规则提示。未启用范围只做离线静态扫描，不查询工坊评论区。不解压压缩包，不扫描图片/音频等媒体。规则只是文本或二进制字符串匹配，可能漏报，也可能把正常代码误报成线索。白名单只是本地的隐藏标记，不会改变检测结论，也不会验证 mod 是否真的安全。',
 
   'security.comments.title': '工坊评论区状态',
   'security.comments.loading': '正在查看工坊评论区…',
-  'security.comments.hint': '只读公开页面，看评论区是否出现在页面上；不读取、不分析评论内容，也不下风险结论。',
+  'security.comments.hint': '只读公开页面，看评论区是否出现在页面上；不读取、不分析评论内容。正常条目页未见评论区标记时会单独归入「未开评论区」类别，提醒优先检查；这是线索，不等于已确认恶意。',
   'security.comments.none': '本次范围内没有可检查评论区的工坊 mod。',
   'security.comments.disabledScope': '未启用范围只做离线静态扫描，不查询工坊评论区（未启用的工坊 mod 可能很多，避免一次加载大量页面；启用后再检测可查看评论区状态）。',
   'security.comments.error': '评论区检测失败：{error}（离线扫描结果不受影响）',
@@ -98,9 +98,18 @@ export const securityZh = {
   'security.comments.state.open': '评论区可见',
   'security.comments.state.closed': '未见评论区（可能已关闭）',
   'security.comments.state.unknown': '无法确认',
-  'security.comments.hint.open': '页面上有评论区标记；这不能说明评论内容可信。',
-  'security.comments.hint.closed': '页面正常但没有评论区标记：可能关闭了评论，也可能页面结构变了。仅作提示，不代表恶意。',
-  'security.comments.hint.unknown': '没拿到正常条目页（网络失败、被限流或页面结构不同），没有作判断。',
+  'security.comments.hint.open': '页面上有评论区标记；不计入「未开评论区」类别，但这不能说明评论内容可信。',
+  'security.comments.hint.closed': '页面正常但没有评论区标记：可能关闭了评论，也可能页面结构变了或受年龄门槛限制。单独归入「未开评论区」类别提醒优先检查，不代表已确认病毒。',
+  'security.comments.hint.unknown': '没拿到正常条目页（网络失败、被限流或页面结构不同），不计入「未开评论区」类别，也不作风险判断。',
+
+  'security.comments.category.label': '未开评论区',
+  'security.comments.category.count': '{count} 个工坊 mod',
+  'security.comments.category.desc': '这些工坊内容包的公开条目页没有检测到评论区标记。建议先打开工坊页检查，再决定是否使用。这不等于已确认病毒或恶意：页面改版或年龄门槛也可能造成同样结果。',
+  'security.comments.category.zero': '本次没有确认到「未开评论区」的工坊内容包；「无法确认」不计入此类别。',
+  'security.comments.category.loading': '正在确认工坊评论区状态…',
+  'security.comments.category.error': '评论区状态未能确认，暂不能列出此类别；这不代表没有未开评论区的 mod。',
+  'security.comments.category.filter': '只看未开评论区',
+  'security.comments.category.filterHint': '只显示未见评论区的工坊 mod；再次点击取消。',
 
   'security.community.title': '社区风险标记（GitHub 自动汇总）',
   'security.community.badge': '社区举报，非人工确认',
@@ -172,7 +181,7 @@ export const securityZh = {
 export const securityEn: Record<keyof typeof securityZh, string> = {
   'security.disclaimerTitle': 'For reference only — not a safety verdict',
   'security.disclaimerBody':
-    'This page only runs a deterministic offline static scan and checks whether the public Workshop comment section is visible in the page markup. Hits are suspicious patterns or leads — they do not prove a mod safe or malicious, and a clean result does not rule out backdoors or malware. It never executes mod code and never blocks startup or applies changes automatically.',
+    'This page only runs a deterministic offline static scan and checks whether the public Workshop comment section is visible in the page markup. Hits are suspicious patterns or leads — they do not prove a mod safe or malicious, and a clean result does not rule out backdoors or malware. A normal Workshop item page with no comment-section marker is placed in a separate "No comment section shown" category to prompt a manual check; that too is only a lead, not proof of malware. It never executes mod code and never blocks startup or applies changes automatically.',
   'security.scanBtn': 'Run check',
   'security.rescanBtn': 'Run again',
   'security.scanning': 'Scanning…',
@@ -183,7 +192,7 @@ export const securityEn: Record<keyof typeof securityZh, string> = {
   'security.scope.hint.enabled': 'Scope: local, Workshop and DLC content packages enabled in config_player.xml.',
   'security.scope.hint.disabled': 'Scope: local and Workshop mods in your library that are not currently enabled (DLC excluded; comment checks skipped).',
   'security.manualHint':
-    'Runs only when you press the button. It reads the files of content packages in the selected scope; Workshop comment-section status is checked on public Steam pages only for scanned Workshop mods in the enabled scope (no login, comment text is not read).',
+    'Runs only when you press the button. It reads the files of content packages in the selected scope; Workshop comment-section status is checked on public Steam pages only for scanned Workshop mods in the enabled scope (no login, comment text is not read). Workshop mods whose normal item page has no comment-section marker are placed in a separate "No comment section shown" category; this is a prompt to check, not a malware verdict.',
   'security.emptyTitle': 'No scan results yet',
   'security.emptyHint': 'Press "Run check" to start a scan. Nothing is scanned automatically.',
   'security.scanFailedTitle': 'The check could not finish',
@@ -217,7 +226,7 @@ export const securityEn: Record<keyof typeof securityZh, string> = {
   'security.whitelist.title': 'Safety whitelist',
   'security.whitelist.manageHint': 'View or remove',
   'security.whitelist.desc':
-    'The whitelist is only your local mark, not proof that these mods are safe. Whitelisted mods are still scanned, but their hits are ignored in the summary and results list; removing one restores it immediately.',
+    'The whitelist is only your local mark, not proof that these mods are safe. Whitelisted mods are still scanned, but their hits and "No comment section shown" classification are ignored in the summary and results list; removing one restores it immediately.',
   'security.whitelist.add': 'Add to whitelist',
   'security.whitelist.addOne': 'Add “{name}” to the whitelist',
   'security.whitelist.bulk': 'Whitelist multiple',
@@ -233,7 +242,7 @@ export const securityEn: Record<keyof typeof securityZh, string> = {
   'security.whitelist.allHidden': 'Every content package in this result is on the whitelist',
   'security.whitelist.allHiddenHint': 'Open Safety whitelist above and remove entries to show them again immediately.',
 
-  'security.filter.hint': 'Click the High attention or Review summary boxes to filter. Both can be active at once; click again to turn one off.',
+  'security.filter.hint': 'Click the High attention or Review summary boxes to filter. Both can be active at once; click again to turn one off. The separate "No comment section shown" category also has a filter and can be active together with them.',
   'security.filter.status': 'Showing only: {levels} · {mods} packages / {findings} hits',
   'security.filter.clear': 'Clear filter',
   'security.filter.empty': 'No content packages match the active filter',
@@ -252,11 +261,11 @@ export const securityEn: Record<keyof typeof securityZh, string> = {
 
   'security.limits.title': 'What this check does not cover',
   'security.limits.body':
-    'No code is executed, no online reputation service is queried and comment text is not analysed. DLLs/EXEs are not decompiled: actual plugin assemblies declared in PluginInfo are reported for local/Workshop packages without judging their behaviour; built-in assemblies shipped with official DLC are not flagged by this rule. The disabled scope only runs the offline static scan and does not query Workshop comment sections. Archives are not extracted and images/audio are not scanned. Rules are text or binary-string matches only: they can miss things and can flag ordinary code as a lead. Whitelisting is only a local visibility mark: it does not change the scan findings or make a mod safe.',
+    'No code is executed, no online reputation service is queried and comment text is not analysed. When a normal Workshop item page has no comment-section marker, the mod is put in a separate "No comment section shown" reminder category based on page structure; closed comments, a layout change or an age gate can cause this, and it is not proof of malice. DLLs/EXEs are not decompiled: actual plugin assemblies declared in PluginInfo are reported for local/Workshop packages without judging their behaviour; built-in assemblies shipped with official DLC are not flagged by this rule. The disabled scope only runs the offline static scan and does not query Workshop comment sections. Archives are not extracted and images/audio are not scanned. Rules are text or binary-string matches only: they can miss things and can flag ordinary code as a lead. Whitelisting is only a local visibility mark: it does not change the scan findings or make a mod safe.',
 
   'security.comments.title': 'Workshop comment-section status',
   'security.comments.loading': 'Checking Workshop comment sections…',
-  'security.comments.hint': 'Reads public pages only to see whether a comment section is present. It does not read or analyse comments and draws no risk conclusion.',
+  'security.comments.hint': 'Reads public pages only to see whether a comment section is present. It does not read or analyse comments. A normal item page with no comment-section marker is placed in a separate "No comment section shown" category for a first check; it is a lead, not proof of malice.',
   'security.comments.none': 'No scanned Workshop mod in this scope to check comments for.',
   'security.comments.disabledScope': 'The disabled scope only runs the offline static scan and skips Workshop comment checks (there can be many disabled Workshop mods, so this avoids loading many pages at once; enable a mod and scan again to check its comment section).',
   'security.comments.error': 'Comment-section check failed: {error} (offline results are unaffected)',
@@ -265,9 +274,18 @@ export const securityEn: Record<keyof typeof securityZh, string> = {
   'security.comments.state.open': 'Comments visible',
   'security.comments.state.closed': 'No comment section found (may be closed)',
   'security.comments.state.unknown': 'Could not confirm',
-  'security.comments.hint.open': 'The page has comment-thread markup; this says nothing about the comments themselves.',
-  'security.comments.hint.closed': 'The page loaded but has no comment-thread markup: comments may be closed, or the layout changed. A hint only — not a sign of malice.',
-  'security.comments.hint.unknown': 'No normal item page was obtained (network error, throttling or a different layout), so no judgement is made.',
+  'security.comments.hint.open': 'The page has comment-thread markup; it is not in the "No comment section shown" category, but this says nothing about the comments themselves.',
+  'security.comments.hint.closed': 'The page loaded but has no comment-thread markup: comments may be closed, the layout may have changed or an age gate may apply. It is placed in the separate "No comment section shown" category for a first check; that is not proof of malware.',
+  'security.comments.hint.unknown': 'No normal item page was obtained (network error, throttling or a different layout), so it is not placed in the category and no risk judgement is made.',
+
+  'security.comments.category.label': 'No comment section shown',
+  'security.comments.category.count': '{count} Workshop mods',
+  'security.comments.category.desc': 'No comment-section marker was detected on these public Workshop item pages. Open the Workshop page and check before using them. This is not proof of malware: a layout change or an age gate can produce the same result.',
+  'security.comments.category.zero': 'No Workshop content package was confirmed in the "No comment section shown" category this time; "Could not confirm" is not included.',
+  'security.comments.category.loading': 'Checking Workshop comment-section status…',
+  'security.comments.category.error': 'Comment-section status could not be confirmed, so this category is unavailable; this does not mean no mods have missing comments.',
+  'security.comments.category.filter': 'Only no comment section shown',
+  'security.comments.category.filterHint': 'Show only Workshop mods with no comment-section marker; click again to turn this off.',
 
   'security.community.title': 'Community risk marks (GitHub auto-aggregated)',
   'security.community.badge': 'Community reports — not human-confirmed',
