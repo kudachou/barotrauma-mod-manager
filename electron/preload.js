@@ -90,6 +90,16 @@ contextBridge.exposeInMainWorld('api', {
   // 启动游戏
   launchGame: () => invoke('game:launch'),
 
+  // 安全检查：只由界面上的按钮手动触发（不随启动 / 同步自动调用）
+  securityScan: (scope) => invoke('security:scan', scope),
+  checkSecurityComments: (ids) => invoke('security:comments', ids),
+  getSecurityWhitelist: () => invoke('security:whitelist:get'),
+  addSecurityWhitelist: (entries) => invoke('security:whitelist:add', entries),
+  removeSecurityWhitelist: (keys) => invoke('security:whitelist:remove', keys),
+  // 社区风险源只读拉取与内容指纹；没有任何提交举报 / 投票 / 写仓库的通道
+  getSecurityCommunityFeed: (force) => invoke('security:community:get', force === true),
+  securityModFingerprint: (dir) => invoke('security:fingerprint', dir),
+
   // 快照 / 回滚（本地 mod 的历史版本）
   listSnapshots: (modName) => invoke('snapshot:list', modName),
   createSnapshot: (modName) => invoke('snapshot:create', modName),

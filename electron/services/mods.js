@@ -5,6 +5,19 @@ function stripBom(s) {
   return s && s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
 }
 
+/** filelist 里的 name 等属性也是 XML 转义过的（Home &amp; Harbor）；给界面显示前要还原 */
+function decodeXmlAttr(s) {
+  if (s == null) return s;
+  return String(s)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&amp;/g, '&');
+}
+
 /** 读取标签里的属性，支持单/双引号，且不会把 gameversion 误匹配成 version */
 function attr(tag, name) {
   const re = new RegExp(
@@ -23,7 +36,7 @@ function parseFilelist(filePath) {
   if (!m) return null;
   const tag = m[0];
   return {
-    name: attr(tag, 'name'),
+    name: decodeXmlAttr(attr(tag, 'name')),
     modVersion: attr(tag, 'modversion') || attr(tag, 'version'),
     gameVersion: attr(tag, 'gameversion'),
     steamworkshopid: attr(tag, 'steamworkshopid'),
@@ -142,6 +155,7 @@ function attachCounterparts(localMods, workshopMods, installedWorkshopDir) {
 
 module.exports = {
   stripBom,
+  decodeXmlAttr,
   attr,
   parseFilelist,
   scanDir,

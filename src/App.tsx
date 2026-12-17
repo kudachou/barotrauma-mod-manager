@@ -17,6 +17,7 @@ import Sidebar from './components/Sidebar';
 import LibraryView from './components/LibraryView';
 import CollectionsView from './components/CollectionsView';
 import SavesView from './components/SavesView';
+import SecurityView from './components/SecurityView';
 import BrowseView from './components/BrowseView';
 import SettingsView from './components/SettingsView';
 import ModDetailModal from './components/ModDetailModal';
@@ -43,6 +44,7 @@ const TITLES: Record<ViewKey, { titleKey: TKey; subKey: TKey }> = {
   browse: { titleKey: 'page.browse.title', subKey: 'page.browse.sub' },
   collections: { titleKey: 'page.collections.title', subKey: 'page.collections.sub' },
   saves: { titleKey: 'page.saves.title', subKey: 'page.saves.sub' },
+  security: { titleKey: 'page.security.title', subKey: 'page.security.sub' },
   settings: { titleKey: 'page.settings.title', subKey: 'page.settings.sub' }
 };
 
@@ -642,6 +644,7 @@ export default function App() {
           {view === 'collections' && (
             <CollectionsView
               mods={mods}
+              dlcs={data?.dlcs || []}
               modlists={modlists}
               applied={data?.applied || null}
               reloadToken={reloadToken}
@@ -653,6 +656,9 @@ export default function App() {
           {view === 'saves' && (
             <SavesView modlists={modlists} onRefresh={refresh} onToast={pushToast} />
           )}
+
+          {/* 安全检查：不接自动触发；组件只在用户点「开始检测」后调用 api */}
+          {view === 'security' && <SecurityView />}
 
           {view === 'settings' && data && (
             <SettingsView

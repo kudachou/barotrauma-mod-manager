@@ -28,7 +28,16 @@ import type {
   WorkshopMedia,
   WorkshopSort,
   WorkshopUpdateInfo,
-  WorkshopApplyResult
+  WorkshopApplyResult,
+  DlcInfo,
+  SecurityReport,
+  SecurityComments,
+  SecurityScope,
+  SecurityScanMod,
+  SecurityWhitelistEntry,
+  SecurityCommunityState,
+  SecurityCommunityFeed,
+  SecurityModFingerprint
 } from './types';
 import { buildMockScan, mockCategories, mockModlists, mockSettings } from './mock';
 import { autoCategorize } from './categories';
@@ -57,21 +66,38 @@ let state = {
     'workshop:3100128373': ['workshop:2559634234', 'workshop:2683570256']
   } as Record<string, string[]>,
   apiKey: '',
+  /** 浏览器预览中的安全白名单；真实应用由主进程写入 userData/security/whitelist.json */
+  securityWhitelist: [] as SecurityWhitelistEntry[],
   /** 预览模式：点过「同步到游戏」之后就不再提示待同步 */
   syncDone: false
 };
+
+/** 预览模式的示例 DLC：让「当前应用」与安全检查页面能提前看到 DLC 的展示效果 */
+const MOCK_DLCS: DlcInfo[] = [
+  {
+    id: 'Home & Harbor',
+    folder: 'Home & Harbor',
+    name: 'Home & Harbor Expansion',
+    modVersion: '1.28.1.0',
+    gameVersion: '1.15.34.1',
+    path: 'D:\\Steam\\steamapps\\common\\Barotrauma\\DLC\\Home & Harbor\\filelist.xml'
+  }
+];
 
 /** 预览模式：把第一个合集的内容当作「游戏当前应用」的 mod */
 function appliedKeys(): string[] {
   const first = state.modlists[0];
   if (!first) return [];
-  return first.entries.map((e) =>
+  const keys = first.entries.map((e) =>
     e.type === 'workshop' ? `workshop:${e.id}` : `local:${e.name}`
   );
+  // DLC 在游戏实际加载顺序的最后；它不属于合集，只出现在「游戏当前应用」里
+  keys.push(...MOCK_DLCS.map((d) => `dlc:${d.id}`));
+  return keys;
 }
 
 function summaries(): ModlistSummary[] {
-  const keys = appliedKeys();
+  const keys = appliedKeys().filter((k) => !k.startsWith('dlc:'));
   const set = new Set(keys);
   return state.modlists.map((l) => {
     const own = l.entries.map((e) =>
@@ -196,6 +222,7 @@ const mockApi = {
         installInstalledVersion:
           m.source === 'workshop' && m.id === pendingId ? prevVersion(m.modVersion) : null
       })),
+      dlcs: MOCK_DLCS.map((d) => ({ ...d })),
       modlists: summaries(),
       categories: {
         mods: { ...state.categories.mods },
@@ -887,6 +914,140 @@ const mockApi = {
   ): Promise<{ ok: true; newFolder: string }> => ({
     ok: true,
     newFolder: '（预览模式未真正复制）'
+  }),
+
+  // 预览模式的安全检查：造一份固定报告，方便直接看界面（真实模式由主进程的 security.js 生成）
+  securityScan: async (scope: SecurityScope = 'enabled'): Promise<SecurityReport> => {
+    const selected: SecurityScope = scope === 'disabled' ? 'disabled' : 'enabled';
+    const applied = appliedKeys();
+    const appliedSet = new Set(applied);
+    const keys = selected === 'disabled'
+      ? state.mods
+          .filter((m) => (m.source === 'workshop' || m.source === 'local') && !appliedSet.has(m.source + ':' + m.id))
+          .map((m) => m.source + ':' + m.id)
+      : applied;
+    const mods: SecurityScanMod[] = [];
+    const firstWs = state.mods.find((m) => m.source === 'workshop')?.id;
+    const firstLocal = state.mods.find((m) => m.source === 'local')?.id;
+    for (const key of keys) {
+      const at = key.indexOf(':');
+      const type = key.slice(0, at);
+      const value = key.slice(at + 1);
+      if (type === 'dlc') {
+        const d = MOCK_DLCS.find((x) => x.id === value);
+        if (!d) continue;
+        mods.push({
+          key, source: 'dlc', id: d.id, folder: d.folder, name: d.name,
+          modVersion: d.modVersion, gameVersion: d.gameVersion, path: d.path,
+          state: 'scanned', error: null, findings: [], counts: { high: 0, medium: 0, info: 0 },
+          stats: { scannedFiles: 181, luaFiles: 0, csFiles: 0, binaryFiles: 6, otherTextFiles: 175, skippedFiles: 362, unreadableFiles: 0, bytesRead: 15006014, truncated: false }
+        });
+        continue;
+      }
+      const m = state.mods.find((x) => (type === 'workshop' ? x.source === 'workshop' && x.id === value : x.source === 'local' && x.id === value));
+      if (!m) continue;
+      const findings: SecurityScanMod['findings'] = [];
+      if (type === 'workshop' && m.id === firstWs) {
+        findings.push({ rule: 'file.executable', severity: 'medium', file: 'tools/helper.exe', line: null, lines: [], count: 1, excerpt: 'helper.exe' });
+      }
+      if (type === 'local' && m.id === firstLocal) {
+        findings.push({ rule: 'lua.os.execute', severity: 'high', file: 'Scripts/example.lua', line: 12, lines: [12], count: 1, excerpt: 'os.execute("echo preview")' });
+      }
+      const counts = { high: 0, medium: 0, info: 0 };
+      for (const f of findings) counts[f.severity]++;
+      mods.push({
+        key, source: type as 'workshop' | 'local', id: m.id, folder: m.folder, name: m.name,
+        modVersion: m.modVersion, gameVersion: m.gameVersion, path: m.path,
+        state: 'scanned', error: null, findings, counts,
+        stats: { scannedFiles: 12, luaFiles: type === 'local' ? 1 : 2, csFiles: 0, binaryFiles: 0, otherTextFiles: 11, skippedFiles: 0, unreadableFiles: 0, bytesRead: 2048, truncated: false }
+      });
+    }
+    const counts = { high: 0, medium: 0, info: 0 };
+    let fileCount = 0;
+    for (const m of mods) {
+      counts.high += m.counts.high; counts.medium += m.counts.medium; counts.info += m.counts.info;
+      fileCount += m.stats.scannedFiles;
+    }
+    return {
+      generatedAt: Date.now(), durationMs: 42, scope: selected, available: true, reason: null,
+      mods, counts, fileCount
+    };
+  },
+
+  checkSecurityComments: async (ids: string[]): Promise<SecurityComments> => {
+    const list = Array.isArray(ids) ? ids : [];
+    const states = ['open', 'closed', 'unknown'] as const;
+    const now = Date.now();
+    return {
+      checkedAt: now,
+      results: list.map((id, i) => {
+        const state = states[i % states.length];
+        return {
+          id, state,
+          reason: state === 'open' ? null : state === 'closed' ? 'no-comment-markup' : 'no-item-page',
+          fetchedAt: now, cached: false, error: null
+        };
+      })
+    };
+  },
+
+  getSecurityWhitelist: async (): Promise<SecurityWhitelistEntry[]> =>
+    state.securityWhitelist.map((e) => ({ ...e })),
+
+  addSecurityWhitelist: async (
+    entries: Array<{ key: string; name?: string }>
+  ): Promise<SecurityWhitelistEntry[]> => {
+    const list = Array.isArray(entries) ? entries : [];
+    for (const raw of list) {
+      const key = raw && typeof raw.key === 'string' ? raw.key.trim() : '';
+      if (!/^(?:workshop:\d+|local:.+|dlc:.+)$/.test(key)) continue;
+      const existing = state.securityWhitelist.find((e) => e.key === key);
+      if (existing) {
+        if (typeof raw.name === 'string' && raw.name.trim()) existing.name = raw.name.trim();
+        continue;
+      }
+      state.securityWhitelist.push({
+        key,
+        name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : key,
+        addedAt: Date.now() + state.securityWhitelist.length
+      });
+    }
+    return state.securityWhitelist.map((e) => ({ ...e }));
+  },
+
+  removeSecurityWhitelist: async (keys: string[]): Promise<SecurityWhitelistEntry[]> => {
+    const drop = new Set(Array.isArray(keys) ? keys : []);
+    state.securityWhitelist = state.securityWhitelist.filter((e) => !drop.has(e.key));
+    return state.securityWhitelist.map((e) => ({ ...e }));
+  },
+
+  getSecurityCommunityFeed: async (_force?: boolean): Promise<SecurityCommunityState> => {
+    const firstWs = state.mods.find((m) => m.source === 'workshop');
+    const now = Date.now();
+    const feed: SecurityCommunityFeed = {
+      schemaVersion: 1,
+      generatedAt: new Date(now).toISOString(),
+      threshold: 3,
+      windowDays: 90,
+      entries: firstWs ? [{
+        fingerprint: 'c'.repeat(64),
+        status: 'community-flagged',
+        reportCount: 3,
+        firstReportedAt: new Date(now - 2 * 86400000).toISOString(),
+        lastReportedAt: new Date(now - 3600000).toISOString(),
+        workshopIds: [firstWs.id],
+        issueNumbers: [101, 102, 103]
+      }] : []
+    };
+    return {
+      available: true, source: 'network', cached: false, stale: false, feed,
+      fetchedAt: now, checkedAt: now, error: null, cacheError: null
+    };
+  },
+
+  securityModFingerprint: async (dir: string): Promise<SecurityModFingerprint> => ({
+    fingerprint: 'c'.repeat(64), algorithm: 'bmm-behavior-v1',
+    files: String(dir || '').length, hashedFiles: 1, bytes: 64
   }),
 
   openPath: async (_p?: string): Promise<void> => {},

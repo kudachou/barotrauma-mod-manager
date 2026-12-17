@@ -1,0 +1,75 @@
+name: Community risk feed
+
+# Issue 事件立即重建；schedule 用来让超过滚动窗口的报告过期。
+# 即使 schedule 被 GitHub 暂停，下一个 Issue 事件/手动 dispatch 也会重建；
+# 客户端还会按 lastReportedAt 自行忽略过期条目，所以不依赖定时任务可用。
+on:
+  issues:
+    types: [opened, edited, deleted, reopened, closed, transferred]
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: community-risk-feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build validated community feed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          COMMUNITY_REPORT_THRESHOLD: '3'
+          COMMUNITY_REPORT_WINDOW_DAYS: '90'
+        run: node scripts/community-feed.cjs --out "$RUNNER_TEMP/community-feed/feed.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: community-feed
+          path: ${{ runner.temp }}/community-feed/feed.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: community-feed
+          path: community
+      - name: Commit feed to the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- community/feed.json
+          if git diff --cached --quiet; then
+            echo "Community feed is unchanged."
+            exit 0
+          fi
+          git commit -m "chore(community): update risk feed"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin "$DEFAULT_BRANCH" && git push origin "HEAD:$DEFAULT_BRANCH"; then
+              exit 0
+            fi
+            git rebase --abort || true
+            sleep 3
+          done
+          echo "Could not publish the community feed." >&2
+          exit 1

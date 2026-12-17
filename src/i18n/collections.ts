@@ -16,6 +16,7 @@ export const collectionsZh = {
   'collections.appliedPageTitle': '游戏当前应用',
   'collections.appliedBadge': '当前应用',
   'collections.modCount': '{n} 个 mod',
+  'collections.packageCount': '{n} 个内容包',
   'collections.configUnreadable': '读不到配置',
   'collections.missingCount': '{n} 个缺失',
   'collections.viewToggleTip': '换个看法：紧凑列表 / 大卡片',
@@ -26,7 +27,7 @@ export const collectionsZh = {
   'collections.appliedVanillaTitle': '游戏当前只加载了原版内容',
   'collections.appliedVanillaHint': '在任意合集里点「应用到游戏」，这里就会显示实际生效的 mod',
   'collections.appliedHint':
-    '这是游戏现在真正加载的 mod，按加载顺序排列（读自 config_player.xml）。这里是只读的，要改请回到对应合集里改完再应用。',
+    '这是游戏现在真正加载的内容包，按加载顺序排列（读自 config_player.xml），包括游戏已启用的 DLC。这里是只读的；应用合集时不会改动 DLC 的启用状态。',
 
   // ------------------------------ 编辑器：头部与工具栏 ------------------------------
   'collections.unsaved': '未保存',
@@ -98,6 +99,7 @@ export const collectionsEn: Record<keyof typeof collectionsZh, string> = {
   'collections.appliedPageTitle': 'Currently applied in game',
   'collections.appliedBadge': 'currently applied',
   'collections.modCount': '{n} mod(s)',
+  'collections.packageCount': '{n} package(s)',
   'collections.configUnreadable': 'Config unreadable',
   'collections.missingCount': '{n} missing',
   'collections.viewToggleTip': 'Switch view: compact list / large cards',
@@ -109,7 +111,7 @@ export const collectionsEn: Record<keyof typeof collectionsZh, string> = {
   'collections.appliedVanillaHint':
     'Click "Apply to game" in any collection and the mods actually in effect will appear here',
   'collections.appliedHint':
-    'These are the mods the game really loads right now, in load order (read from config_player.xml). This view is read-only — to change something, edit the collection and apply it again.',
+    'These are the content packages the game really loads right now, in load order (read from config_player.xml), including enabled DLCs. This view is read-only; applying a collection does not change which DLCs are enabled.',
 
   'collections.unsaved': 'Unsaved',
   'collections.missingTip': 'Some mods cannot be found in the current folders',

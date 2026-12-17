@@ -38,6 +38,14 @@ const {
 } = require('./share');
 const { registerUpdaterIpc } = require('./updater');
 const { checkForWorkshopUpdate, applyWorkshopUpdate } = require('./workshopupdate');
+const { scanSecurity, checkComments: checkWorkshopComments } = require('./security');
+const {
+  getWhitelist: getSecurityWhitelist,
+  addWhitelist: addSecurityWhitelist,
+  removeWhitelist: removeSecurityWhitelist
+} = require('./securitywhitelist');
+const { getCommunityRiskFeed } = require('./communityrisk');
+const { fingerprintDirectory } = require('./modfingerprint');
 const { copyDir } = require('./fsutil');
 const {
   getRelations,
@@ -237,6 +245,14 @@ function scanAll() {
   for (const m of installedOnly) m.installedOnly = true;
   attachCounterparts(local, [...workshop, ...installedOnly], s.installedWorkshopDir);
 
+  /*
+   * DLC 内容包：游戏装在 <游戏根目录>/DLC/<文件夹>/filelist.xml。
+   * 它们不是工坊 / 本地 mod，不进入 mods（合集、标签、封面、备份都不适用于它们），
+   * 单独放在 dlcs 里，只用于让「当前应用」和存档识别时不再把 DLC 当成缺失的 mod。
+   */
+  const dlcDir = s.gameDir ? path.join(s.gameDir, 'DLC') : '';
+  const dlcs = (dlcDir ? scanDir('dlc', dlcDir) : []).filter((d) => fs.existsSync(d.path));
+
   const cats = getCategories();
   const removed = cats.removed || [];
   const previewDir = path.join(userDataDir(), 'previews');
@@ -249,11 +265,15 @@ function scanAll() {
     for (const e of appliedRaw.entries) {
       if (e.type === 'workshop') appliedKeys.push(`workshop:${e.id}`);
       else if (e.type === 'local') appliedKeys.push(`local:${e.name}`);
+      else if (e.type === 'dlc') appliedKeys.push(`dlc:${e.folder}`);
       else appliedMissing.push(e.path);
     }
   }
 
-  const { summaries, usedIn } = readAllModlists(s.modListsDir, appliedKeys);
+  // 合集文件里只有 Workshop / Local 条目 —— 比较「当前应用」时 DLC 不参与，
+  // 否则只要游戏启用了 DLC，任何合集都不会再显示「当前应用」。
+  const modAppliedKeys = appliedKeys.filter((k) => !k.startsWith('dlc:'));
+  const { summaries, usedIn } = readAllModlists(s.modListsDir, modAppliedKeys);
 
   // 下架状态读缓存（不联网）；联网刷新是单独的 IPC，由界面按需触发
   const checks = readChecks(userDataDir());
@@ -318,10 +338,19 @@ function scanAll() {
   }
 
   // 生效列表里有、但当前目录找不到的（被删了或者没装）
-  const knownKeys = new Set(mods.map((m) => `${m.source}:${m.id}`));
+  const knownKeys = new Set([
+    ...mods.map((m) => `${m.source}:${m.id}`),
+    ...dlcs.map((d) => `dlc:${d.id}`)
+  ]);
   for (const k of appliedKeys) {
     if (knownKeys.has(k)) continue;
-    appliedMissing.push(k.startsWith('workshop:') ? `#${k.slice('workshop:'.length)}` : k.slice('local:'.length));
+    appliedMissing.push(
+      k.startsWith('workshop:')
+        ? `#${k.slice('workshop:'.length)}`
+        : k.startsWith('dlc:')
+          ? `DLC ${k.slice('dlc:'.length)}`
+          : k.slice('local:'.length)
+    );
   }
 
   const applied = {
@@ -340,6 +369,7 @@ function scanAll() {
 
   return {
     mods,
+    dlcs,
     modlists: summaries,
     categories: cats,
     settings: s,
@@ -584,10 +614,13 @@ function registerIpc() {
    */
   ipcMain.handle('saves:list', () => {
     const s = getSettings();
+    const dlcDir = s.gameDir ? path.join(s.gameDir, 'DLC') : '';
+    const dlcs = (dlcDir ? scanDir('dlc', dlcDir) : []).filter((d) => fs.existsSync(d.path));
     const mods = [
       ...scanDir('workshop', s.workshopModsDir),
       ...scanDir('workshop', s.installedWorkshopDir),
-      ...scanDir('local', s.localModsDir)
+      ...scanDir('local', s.localModsDir),
+      ...dlcs
     ];
     return listSaves(s, mods);
   });
@@ -1038,6 +1071,54 @@ function registerIpc() {
     syncCancelled = true;
     return true;
   });
+
+  /* ------------------------------ 安全检查 ------------------------------ */
+
+  /*
+   * 只提供「用户手动点一次、检查一次」的通道：
+   *  - 不在启动、扫描、同步、应用合集时自动调用任何安全扫描；
+   *  - security:scan 只读，按界面传入的 scope 扫描：enabled = 当前启用的内容包（含 DLC）；
+   *    disabled = 本地 / 工坊 Mod 库里未启用的内容包（不含 DLC），不触发任何联网请求；
+   *  - security:comments 只访问 Steam 公开工坊页面判断评论区是否可见，不读评论内容。
+   * 扫描 / 评论区通道只有主进程能拿到设置 / 缓存目录，渲染层不传任何文件路径。
+   *  - security:whitelist:get/add/remove 管理用户自己的白名单；只有用户点按钮才会写盘，
+   *    不改 mod、不改扫描结果，白名单只由界面用来从统计与列表中隐藏对应 mod。
+   *  - security:community:get 只读固定 GitHub raw 地址的社区风险源（严格校验 + last-good 缓存）；
+   *    没有上报、投票、写 Issue 或写仓库的 IPC。
+   *  - security:fingerprint 由用户点「复制指纹」或核对候选社区标记时只读计算 mod 内容指纹。
+   */
+  ipcMain.handle('security:scan', async (_e, scope) => scanSecurity(getSettings(), { scope }));
+
+  ipcMain.handle('security:comments', async (_e, ids) =>
+    checkWorkshopComments(Array.isArray(ids) ? ids : [], {
+      cacheDir: path.join(userDataDir(), 'security')
+    })
+  );
+
+  const securityWhitelistFile = () => path.join(userDataDir(), 'security', 'whitelist.json');
+
+  ipcMain.handle('security:whitelist:get', async () => getSecurityWhitelist(securityWhitelistFile()));
+
+  ipcMain.handle('security:whitelist:add', async (_e, entries) => {
+    if (!Array.isArray(entries)) throw new Error('白名单条目必须是数组');
+    return addSecurityWhitelist(securityWhitelistFile(), entries);
+  });
+
+  ipcMain.handle('security:whitelist:remove', async (_e, keys) => {
+    if (!Array.isArray(keys)) throw new Error('白名单 key 必须是数组');
+    return removeSecurityWhitelist(securityWhitelistFile(), keys);
+  });
+
+  ipcMain.handle('security:community:get', async (_e, force) =>
+    getCommunityRiskFeed({
+      cacheFile: path.join(userDataDir(), 'security', 'community-cache.json'),
+      force: force === true
+    })
+  );
+
+  ipcMain.handle('security:fingerprint', async (_e, dir) =>
+    fingerprintDirectory(typeof dir === 'string' ? dir : '')
+  );
 
   /* -------------------------------- 杂项 -------------------------------- */
 

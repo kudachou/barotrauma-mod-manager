@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { AppliedInfo, ModInfo, ModlistEntry, ModlistFull, ModlistSummary } from '../types';
+import type { AppliedInfo, DlcInfo, ModInfo, ModlistEntry, ModlistFull, ModlistSummary } from '../types';
 import { api, imgSrc, placeholderHue } from '../api';
 import { compareBadge, initials, safeFileName, uniq } from '../ui';
 import { categoryStyle } from '../categories';
@@ -28,6 +28,22 @@ import ShareModal from './ShareModal';
 /** 合集列表里的一个虚拟条目：游戏当前生效的内容 */
 const APPLIED = '__applied__';
 
+/** 「游戏当前应用」里的一行：普通 mod 或游戏自带的 DLC（只读，永远不写进合集） */
+interface AppliedRow {
+  key: string;
+  kind: 'workshop' | 'local' | 'dlc';
+  entry: ModlistEntry;
+  mod: ModInfo | undefined;
+  dlc: DlcInfo | undefined;
+}
+
+function sourceBadgeOf(r: AppliedRow): { cls: string; label: string } {
+  if (r.kind === 'dlc') return { cls: 'src-dlc', label: t('card.source.dlc') };
+  return r.kind === 'local'
+    ? { cls: 'src-local', label: t('card.source.local') }
+    : { cls: 'src-workshop', label: t('card.source.workshop') };
+}
+
 /**
  * 「游戏当前应用」这块的两种看法：紧凑列表（一屏看很多）与 大卡片（看得清封面）。
  * 记在 localStorage 里，不用每次进来重选；读不到就按列表（和以前一致）。
@@ -44,6 +60,7 @@ function readAppliedView(): 'list' | 'card' {
 
 export default function CollectionsView({
   mods,
+  dlcs,
   modlists,
   applied,
   reloadToken,
@@ -51,6 +68,7 @@ export default function CollectionsView({
   onToast
 }: {
   mods: ModInfo[];
+  dlcs: DlcInfo[];
   modlists: ModlistSummary[];
   applied: AppliedInfo | null;
   reloadToken: number;
@@ -191,16 +209,33 @@ export default function CollectionsView({
   /** 游戏当前生效的内容，按加载顺序解析成 mod 信息 */
   const appliedRows = useMemo(() => {
     if (!applied || !applied.available) return [];
-    return applied.keys.map((k) => {
+    return applied.keys.map((k): AppliedRow => {
       const i = k.indexOf(':');
       const type = k.slice(0, i);
       const val = k.slice(i + 1);
+      if (type === 'dlc') {
+        const d = dlcs.find((x) => x.id === val || x.folder === val);
+        return {
+          key: k,
+          kind: 'dlc',
+          // entry 只供取名字 / 首字母的兜底；DLC 不是本地 mod，不会参与 resolve（resolve 只查 byLocalName）
+          entry: { type: 'local', name: d?.name || val },
+          mod: undefined,
+          dlc: d
+        };
+      }
       const entry: ModlistEntry =
         type === 'workshop' ? { type: 'workshop', id: val } : { type: 'local', name: val };
-      return { key: k, entry, mod: resolve(entry) };
+      return {
+        key: k,
+        kind: type === 'workshop' ? 'workshop' : 'local',
+        entry,
+        mod: resolve(entry),
+        dlc: undefined
+      };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applied, byWorkshopId, byLocalName]);
+  }, [applied, byWorkshopId, byLocalName, dlcs]);
 
   const entries = current?.entries || [];
 
@@ -598,7 +633,7 @@ export default function CollectionsView({
               </div>
               <div className="list-row-sub">
                 {applied.available
-                  ? t('collections.modCount', { n: applied.keys.length })
+                  ? t('collections.packageCount', { n: applied.keys.length })
                   : t('collections.configUnreadable')}
                 {applied.available && applied.missing.length > 0 && (
                   <span className="badge st-different">
@@ -650,7 +685,7 @@ export default function CollectionsView({
             <IconPlay size={15} />
             <h3 style={{ margin: 0, fontSize: 15 }}>{t('collections.appliedPageTitle')}</h3>
             {applied?.available ? (
-              <span className="badge ver">{t('collections.modCount', { n: appliedRows.length })}</span>
+              <span className="badge ver">{t('collections.packageCount', { n: appliedRows.length })}</span>
             ) : (
               <span className="badge st-different">{t('collections.configUnreadable')}</span>
             )}
@@ -706,10 +741,12 @@ export default function CollectionsView({
                   /* 卡片：每张一条（左边缩略图 + 右边名字/版本），顺序用缩略图角标表示 */
                   <div className="mod-cards">
                     {appliedRows.map((r, i) => {
-                      const hue = placeholderHue(r.entry.name || r.entry.id || '?');
-                      const src = imgSrc(r.mod?.preview || null);
+                      const name = r.mod?.name || r.dlc?.name || r.entry.name || `#${r.entry.id}`;
+                      const hue = placeholderHue(name || '?');
+                      const src = imgSrc(r.dlc ? null : r.mod?.preview || null);
                       const cb = r.mod ? compareBadge(r.mod) : null;
-                      const name = r.mod?.name || r.entry.name || `#${r.entry.id}`;
+                      const version = r.mod?.modVersion || r.dlc?.modVersion || null;
+                      const sb = sourceBadgeOf(r);
                       return (
                         <div key={r.key} className="mod-tile" title={name}>
                           <div className="tile-thumb">
@@ -722,7 +759,7 @@ export default function CollectionsView({
                                   background: `linear-gradient(140deg, hsl(${hue} 52% 34%), hsl(${(hue + 46) % 360} 58% 16%))`
                                 }}
                               >
-                                {initials(r.entry.name || r.entry.id || '?')}
+                                {initials(name || '?')}
                               </div>
                             )}
                             <div className="tile-order">{i + 1}</div>
@@ -730,13 +767,9 @@ export default function CollectionsView({
                           <div className="tile-main">
                             <div className="tile-name">{name}</div>
                             <div className="tile-sub">
-                              <span
-                                className={`badge ${r.entry.type === 'local' ? 'src-local' : 'src-workshop'}`}
-                              >
-                                {r.entry.type === 'local' ? t('card.source.local') : t('card.source.workshop')}
-                              </span>
-                              {r.mod?.modVersion ? (
-                                <span className="badge ver">v{r.mod.modVersion}</span>
+                              <span className={`badge ${sb.cls}`}>{sb.label}</span>
+                              {version ? (
+                                <span className="badge ver">v{version}</span>
                               ) : (
                                 <span className="badge st-different">{t('collections.versionUnknown')}</span>
                               )}
@@ -750,7 +783,9 @@ export default function CollectionsView({
                                   {t(cb.key)}
                                 </span>
                               )}
-                              {!r.mod && <span className="badge st-different">{t('collections.notFound')}</span>}
+                              {!r.mod && !r.dlc && (
+                                <span className="badge st-different">{t('collections.notFound')}</span>
+                              )}
                             </div>
                             {/* 分类标签：和 Mod 库一致，方便一眼看出这是什么类型的 mod */}
                             <div className="tile-meta">
@@ -762,9 +797,14 @@ export default function CollectionsView({
                                     {categoryLabel(tag, getLang())}
                                   </span>
                                 ))}
-                              {r.entry.type === 'workshop' && (
+                              {r.kind === 'workshop' && (
                                 <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
                                   #{r.entry.id}
+                                </span>
+                              )}
+                              {r.kind === 'dlc' && r.dlc && (
+                                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                                  {r.dlc.folder}
                                 </span>
                               )}
                             </div>
@@ -776,9 +816,12 @@ export default function CollectionsView({
                 ) : (
                 <div className="mod-rows">
                   {appliedRows.map((r, i) => {
-                    const hue = placeholderHue(r.entry.name || r.entry.id || '?');
-                    const src = imgSrc(r.mod?.preview || null);
+                    const name = r.mod?.name || r.dlc?.name || r.entry.name || `#${r.entry.id}`;
+                    const hue = placeholderHue(name || '?');
+                    const src = imgSrc(r.dlc ? null : r.mod?.preview || null);
                     const cb = r.mod ? compareBadge(r.mod) : null;
+                    const version = r.mod?.modVersion || r.dlc?.modVersion || null;
+                    const sb = sourceBadgeOf(r);
                     const tags = uniq([...(r.mod?.categories || []), ...(r.mod?.autoCategories || [])]).slice(
                       0,
                       3
@@ -796,25 +839,19 @@ export default function CollectionsView({
                                 background: `linear-gradient(140deg, hsl(${hue} 52% 34%), hsl(${(hue + 46) % 360} 58% 16%))`
                               }}
                             >
-                              {initials(r.entry.name || r.entry.id || '?')}
+                              {initials(name || '?')}
                             </div>
                           )}
                         </div>
                         <div className="row-main">
-                          <div className="row-name">
-                            {r.mod?.name || r.entry.name || `#${r.entry.id}`}
-                          </div>
+                          <div className="row-name">{name}</div>
                           <div className="row-sub">
-                            <span
-                              className={`badge ${r.entry.type === 'local' ? 'src-local' : 'src-workshop'}`}
-                            >
-                              {r.entry.type === 'local' ? t('card.source.local') : t('card.source.workshop')}
-                            </span>
-                            {r.mod?.modVersion && (
-                              <span className="badge ver">v{r.mod.modVersion}</span>
-                            )}
+                            <span className={`badge ${sb.cls}`}>{sb.label}</span>
+                            {version && <span className="badge ver">v{version}</span>}
                             {cb && <span className={`badge ${cb.cls}`}>{t(cb.key)}</span>}
-                            {!r.mod && <span className="badge st-different">{t('collections.notFound')}</span>}
+                            {!r.mod && !r.dlc && (
+                              <span className="badge st-different">{t('collections.notFound')}</span>
+                            )}
                           </div>
                           {/* 列表模式也带分类标签，不用切到大卡片才看得见 */}
                           {r.mod && (

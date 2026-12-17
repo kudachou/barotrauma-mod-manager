@@ -2186,3 +2186,1143 @@ select.input option {
   color: var(--text-2);
   cursor: pointer;
 }
+
+/* ---------------------- DLC 来源 / 未知来源 ---------------------- */
+
+.badge.src-dlc {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.badge.src-unknown {
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--text-2);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+/* ============================ 安全检查页 ============================ */
+
+.security {
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.security-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.09), rgba(251, 191, 36, 0.02));
+}
+
+.security-disclaimer-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--warn);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.security-disclaimer-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 5px;
+}
+
+.security-disclaimer-body {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+
+.security-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.security-bar .btn {
+  flex: none;
+}
+
+.security-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.security-scope-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.security-scope-seg button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.security-bar-hint {
+  flex: 1;
+  min-width: 260px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.security-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(251, 113, 133, 0.08);
+  color: #fecdd3;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.security-alert > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.security-alert-title {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.security-error-detail {
+  color: #fda4af;
+  overflow-wrap: anywhere;
+}
+
+.security-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 38px 24px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+}
+
+.security-wait > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.security-wait-title {
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.security-wait-sub {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.security-scan-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.security-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.security-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.security-stat-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.security-stat-label {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.security-stat.sev-high .security-stat-value {
+  color: var(--danger);
+}
+
+.security-stat.sev-medium .security-stat-value {
+  color: var(--warn);
+}
+
+.security-stat.sev-info .security-stat-value {
+  color: var(--info);
+}
+
+/* 高关注 / 需复核统计框是可切换的筛选按钮：保留统计卡片外观，同时有 hover / focus / 已筛选状态。 */
+.security-stat-btn {
+  position: relative;
+  align-items: flex-start;
+  appearance: none;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.security-stat-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--panel-2);
+}
+
+.security-stat-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.security-stat-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.security-stat-btn[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+.security-stat-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.security-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 42px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.security-empty > svg {
+  opacity: 0.55;
+  color: var(--accent);
+}
+
+.security-empty-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.security-mods {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.security-mod {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.security-mod.tone-high {
+  border-color: rgba(251, 113, 133, 0.32);
+}
+
+.security-mod.tone-medium {
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.security-mod.tone-info {
+  border-color: rgba(96, 165, 250, 0.26);
+}
+
+.security-mod-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.security-mod-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.security-mod-head > .security-mod-side {
+  flex: none;
+}
+
+.security-select-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding-top: 2px;
+  cursor: pointer;
+}
+
+.security-select-box input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.security-select-box input:disabled {
+  cursor: default;
+}
+
+.security-mod.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.3);
+}
+
+.security-whitelist-add {
+  flex: none;
+}
+
+.security-mod-title {
+  min-width: 0;
+}
+
+.security-mod-name {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.security-mod-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.security-mod-folder {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.security-mod-side {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.security-state.state-high {
+  background: rgba(251, 113, 133, 0.13);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.32);
+}
+
+.security-state.state-medium {
+  background: rgba(251, 191, 36, 0.13);
+  color: var(--warn);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.security-state.state-info {
+  background: rgba(96, 165, 250, 0.13);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+.security-state.state-clear {
+  background: rgba(148, 163, 184, 0.09);
+  color: var(--text-2);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.security-state.state-muted {
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--text-3);
+  border-color: var(--border);
+}
+
+.badge.sev-high {
+  background: rgba(251, 113, 133, 0.14);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.3);
+}
+
+.badge.sev-medium {
+  background: rgba(251, 191, 36, 0.13);
+  color: var(--warn);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.badge.sev-info {
+  background: rgba(96, 165, 250, 0.13);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.28);
+}
+
+.security-mod-stats {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.security-mod-warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.security-warning {
+  padding: 2px 7px;
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: 6px;
+  background: rgba(251, 191, 36, 0.09);
+  font-size: 11px;
+  color: var(--warn);
+}
+
+.security-mod-error {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #fecdd3;
+  overflow-wrap: anywhere;
+}
+
+.security-mod-clear {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(148, 163, 184, 0.05);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.security-mod-clear-hint {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.security-findings {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.security-finding {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--text-3);
+  border-radius: 8px;
+  background: rgba(8, 14, 26, 0.35);
+}
+
+.security-finding.sev-high {
+  border-left-color: var(--danger);
+}
+
+.security-finding.sev-medium {
+  border-left-color: var(--warn);
+}
+
+.security-finding.sev-info {
+  border-left-color: var(--info);
+}
+
+.security-finding-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.security-finding-rule {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.security-finding-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.security-finding-loc {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  word-break: break-all;
+}
+
+.security-finding-loc code {
+  font-family: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+}
+
+.security-finding-excerpt {
+  margin: 7px 0 0;
+  padding: 7px 9px;
+  max-height: 130px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(3, 8, 16, 0.6);
+  font-family: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.security-findings-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.security-fold-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.04);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.security-fold-toggle:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.06);
+  color: var(--text);
+}
+
+.security-fold-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.security-fold-toggle > svg {
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.security-fold-toggle[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+
+.security-comment-panel {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.security-comment-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.security-comment-panel .hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.security-comment-status {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.security-comment-meta {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.security-comment-error {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #fda4af;
+  overflow-wrap: anywhere;
+}
+
+.security-comment {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.security-comment-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.badge.comment-open {
+  background: rgba(79, 209, 197, 0.12);
+  color: #6ee7d8;
+  border-color: rgba(79, 209, 197, 0.25);
+}
+
+.badge.comment-closed {
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--text-2);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.badge.comment-unknown {
+  background: rgba(251, 191, 36, 0.11);
+  color: var(--warn);
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+.security-comment-hint {
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.security-comment-cached {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+.security-limits {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(16, 26, 44, 0.6);
+}
+
+.security-limits-title {
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.security-limits p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--text-3);
+}
+
+/* 白名单入口：默认折叠为一行，展开后缩进显示名称 / key 与可撤销的移出按钮。 */
+.security-whitelist-panel {
+  border: 1px solid rgba(79, 209, 197, 0.22);
+  border-radius: var(--radius);
+  background: rgba(79, 209, 197, 0.045);
+}
+
+.security-whitelist-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.security-whitelist-summary::-webkit-details-marker {
+  display: none;
+}
+
+.security-whitelist-summary:hover {
+  background: rgba(79, 209, 197, 0.07);
+}
+
+.security-whitelist-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.security-whitelist-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.15s;
+}
+
+.security-whitelist-panel[open] .security-whitelist-chevron {
+  transform: rotate(90deg);
+}
+
+.security-whitelist-summary-main {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.security-whitelist-summary-main > svg {
+  color: #6ee7d8;
+  flex: none;
+}
+
+.security-whitelist-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(79, 209, 197, 0.14);
+  color: #6ee7d8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.security-whitelist-summary-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.security-whitelist-body {
+  padding: 10px 14px 12px 34px;
+  border-top: 1px solid rgba(79, 209, 197, 0.12);
+}
+
+.security-whitelist-desc {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.security-whitelist-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.security-whitelist-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(8, 14, 26, 0.28);
+}
+
+.security-whitelist-name {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.security-whitelist-key {
+  min-width: 0;
+  font-family: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+  font-size: 10.5px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.security-whitelist-remove {
+  margin-left: auto;
+  flex: none;
+}
+
+/* 统计下方的筛选状态与批量选择工具条。会随容器宽度自然换行，不按视口分列。 */
+.security-results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.security-filter-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.security-filter-hint {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.security-filter-status {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.security-filter-clear {
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.security-filter-clear:hover {
+  color: var(--text);
+}
+
+.security-filter-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.security-whitelist-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.security-selection-count {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 社区风险标记：独立于本地扫描统计的社区举报信号；只读 feed，不提供上传入口。 */
+.security-community-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 16px;
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.055), rgba(16, 26, 44, 0.5));
+}
+
+.security-community-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.security-community-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.security-community-title > svg {
+  flex: none;
+  color: var(--warn);
+}
+
+.security-community-badge {
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  background: rgba(251, 191, 36, 0.09);
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.security-community-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.security-community-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.security-community-status {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.security-community-status.state-stale {
+  color: #fcd34d;
+}
+
+.security-community-policy,
+.security-community-scan-hint {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.security-community-matched {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.65;
+  color: #fde68a;
+  overflow-wrap: anywhere;
+}
+
+.security-community-error {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #fda4af;
+  overflow-wrap: anywhere;
+}
+
+.security-mod.has-community-risk {
+  border-color: rgba(251, 191, 36, 0.48);
+}
+
+.security-community-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.065);
+}
+
+.security-community-hit-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+
+.security-community-hit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+  font-weight: 700;
+}
+
+.security-community-hit-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.security-community-hit-meta,
+.security-community-hit-hint {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+.security-community-hit-evidence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.security-community-issue {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: rgba(8, 14, 26, 0.35);
+  color: var(--accent);
+  font: inherit;
+  font-family: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.security-community-issue:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.security-community-issue:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 每张已扫描工坊卡片底部的手动举报辅助，默认折叠；软件只计算/复制，不会提交。 */
+.security-report-help {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.security-report-help > summary {
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+.security-report-help > summary:hover,
+.security-report-help[open] > summary {
+  color: var(--text-2);
+}
+
+.security-report-help > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.security-report-help-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0 2px 12px;
+}
+
+.security-report-help-desc {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.security-report-id,
+.security-report-fingerprint {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  line-height: 1.65;
+}
+
+.security-report-id code,
+.security-report-fingerprint code {
+  color: var(--text-2);
+  font-family: Consolas, 'Cascadia Mono', ui-monospace, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.security-report-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.security-report-hint {
+  color: #6ee7d8;
+  line-height: 1.65;
+}
+
+.security-report-error {
+  color: #fda4af;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}

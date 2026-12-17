@@ -31,6 +31,7 @@ import { collectionsZh, collectionsEn } from './i18n/collections';
 import { savesZh, savesEn } from './i18n/saves';
 import { browseZh, browseEn } from './i18n/browse';
 import { browseDetailZh, browseDetailEn } from './i18n/browseDetail';
+import { securityZh, securityEn } from './i18n/security';
 
 export type Lang = 'zh' | 'en';
 
@@ -117,6 +118,7 @@ const baseZh = {
   'nav.browse': '浏览工坊',
   'nav.collections': '合集',
   'nav.saves': '存档',
+  'nav.security': '安全检查',
   'nav.settings': '设置',
   'sidebar.brandTitle': '潜渊症 Mod',
   'sidebar.brandSub': 'BAROTRAUMA MANAGER',
@@ -135,6 +137,8 @@ const baseZh = {
   'page.collections.sub': '编排 mod 加载顺序，一键应用到游戏',
   'page.saves.title': '存档',
   'page.saves.sub': '查看每个存档当时启用了哪些 mod，找到能用它实现该存档的合集',
+  'page.security.title': '安全检查',
+  'page.security.sub': '仅手动触发的静态扫描与评论区状态 · 结果仅供参考',
   'page.settings.title': '设置',
   'page.settings.sub': '目录、语言与更新',
 
@@ -172,6 +176,7 @@ const baseZh = {
   // ------------------------------ 卡片 ------------------------------
   'card.source.workshop': '工坊',
   'card.source.local': '本地',
+  'card.source.dlc': 'DLC',
   'card.same': '本地=工坊',
   'card.workshopNewer': '工坊有更新',
   'card.localNewer': '本地已改版',
@@ -283,6 +288,7 @@ const baseEn: Record<keyof typeof baseZh, string> = {
   'nav.browse': 'Browse Workshop',
   'nav.collections': 'Collections',
   'nav.saves': 'Saves',
+  'nav.security': 'Security check',
   'nav.settings': 'Settings',
   'sidebar.brandTitle': 'Barotrauma Mod',
   'sidebar.brandSub': 'BAROTRAUMA MANAGER',
@@ -300,6 +306,8 @@ const baseEn: Record<keyof typeof baseZh, string> = {
   'page.collections.sub': 'Arrange the load order and apply it to the game in one click',
   'page.saves.title': 'Saves',
   'page.saves.sub': 'See which mods each save had enabled',
+  'page.security.title': 'Security check',
+  'page.security.sub': 'Manual static scan and comment-section status · for reference only',
   'page.settings.title': 'Settings',
   'page.settings.sub': 'Paths, language and updates',
 
@@ -337,6 +345,7 @@ const baseEn: Record<keyof typeof baseZh, string> = {
 
   'card.source.workshop': 'Workshop',
   'card.source.local': 'Local',
+  'card.source.dlc': 'DLC',
   'card.same': 'local = Workshop',
   'card.workshopNewer': 'Workshop is newer',
   'card.localNewer': 'local edited',
@@ -392,6 +401,7 @@ const zh = {
   ...modalsZh,
   ...collectionsZh,
   ...savesZh,
+  ...securityZh,
   ...browseZh,
   ...browseDetailZh
 } as const;
@@ -402,6 +412,7 @@ const en: Record<keyof typeof zh, string> = {
   ...modalsEn,
   ...collectionsEn,
   ...savesEn,
+  ...securityEn,
   ...browseEn,
   ...browseDetailEn
 };

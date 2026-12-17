@@ -56,6 +56,13 @@ export const IconSettings = (p: IconProps) => (
   </S>
 );
 
+export const IconShield = (p: IconProps) => (
+  <S {...p}>
+    <path d="M12 3 4.5 6v5.5c0 4.4 3 7.9 7.5 9.5 4.5-1.6 7.5-5.1 7.5-9.5V6L12 3Z" />
+    <path d="m8.7 12.2 2.3 2.3 4.4-4.6" />
+  </S>
+);
+
 export const IconSearch = (p: IconProps) => (
   <S {...p}>
     <circle cx="11" cy="11" r="7" />

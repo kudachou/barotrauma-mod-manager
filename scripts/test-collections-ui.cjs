@@ -204,7 +204,7 @@ app.whenReady().then(async () => {
   })()`);
   console.log('  编辑器标题栏: ' + String(head).slice(0, 120));
   ok(!!head && head.includes('游戏当前应用'), '进入了「游戏当前应用」');
-  ok(!!head && head.includes('3 个 mod'), 'badge 显示 3 个 mod（2 工坊 + 1 本地）', head);
+  ok(!!head && head.includes('3 个内容包'), 'badge 显示 3 个内容包（2 工坊 + 1 本地）', head);
 
   // 假的 config 里三条都对得上，不该有"缺失"
   ok(!!head && !head.includes('缺失'), '没有误报缺失');

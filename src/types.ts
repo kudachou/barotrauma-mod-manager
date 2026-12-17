@@ -62,6 +62,19 @@ export interface ModlistEntry {
   id?: string | null;
 }
 
+/** 游戏自己的 DLC 内容包（<gameDir>/DLC/<文件夹>/filelist.xml），不是工坊 / 本地 mod */
+export interface DlcInfo {
+  /** DLC 文件夹名；唯一，用于生成 `dlc:<文件夹>` 的 applied key */
+  id: string;
+  folder: string;
+  /** filelist.xml 里的内容包名（如 Home & Harbor Expansion） */
+  name: string;
+  modVersion: string | null;
+  gameVersion: string | null;
+  /** filelist.xml 的绝对路径 */
+  path: string;
+}
+
 export interface ModlistSummary {
   fileName: string;
   name: string;
@@ -108,7 +121,7 @@ export interface AppliedInfo {
   /** 能不能读到 config_player.xml */
   available: boolean;
   reason: string | null;
-  /** 形如 `workshop:123` / `local:名字`，按游戏里的加载顺序 */
+  /** 形如 `workshop:123` / `local:名字` / `dlc:文件夹名`，按游戏里的加载顺序 */
   keys: string[];
   /** 在生效列表里、但当前目录找不到的（被删了或没装） */
   missing: string[];
@@ -116,6 +129,8 @@ export interface AppliedInfo {
 
 export interface ScanResult {
   mods: ModInfo[];
+  /** 游戏 DLC 目录里扫描到的 DLC 内容包（不进入 mods，不参与合集条目） */
+  dlcs: DlcInfo[];
   modlists: ModlistSummary[];
   categories: CategoryData;
   settings: AppSettings;
@@ -139,7 +154,7 @@ export interface ScanResult {
   installPendingCount?: number;
 }
 
-export type ViewKey = 'library' | 'browse' | 'collections' | 'saves' | 'settings';
+export type ViewKey = 'library' | 'browse' | 'collections' | 'saves' | 'security' | 'settings';
 
 /* ------------------------- 浏览创意工坊 ------------------------- */
 
@@ -246,7 +261,134 @@ export interface InstallSyncResult {
 export interface SaveModEntry {
   name: string;
   /** null = 当前 mod 目录里找不到它（作者删了、或改过名） */
-  mod: { source: 'workshop' | 'local'; id: string; name: string } | null;
+  mod: { source: 'workshop' | 'local' | 'dlc'; id: string; name: string } | null;
+  /** 存档里的 DLC 内容包（不参与合集比较 / 缺失计数；界面上标成 DLC） */
+  dlc?: boolean;
+}
+
+/* ------------------------------ 安全检查 ------------------------------ */
+
+export type SecuritySeverity = 'high' | 'medium' | 'info';
+export type SecurityModSource = 'workshop' | 'local' | 'dlc' | 'unknown';
+/** 安全检查范围：enabled = 当前已启用；disabled = 本地 / 工坊库中当前未启用（不含 DLC） */
+export type SecurityScope = 'enabled' | 'disabled';
+
+/** 用户自己的安全白名单条目；保存 key 与当时的显示名快照，不保存磁盘路径。 */
+export interface SecurityWhitelistEntry {
+  key: string;
+  name: string;
+  addedAt: number;
+}
+
+export interface SecurityFinding {
+  /** 规则主键，界面按它翻译标题（未知规则有兜底） */
+  rule: string;
+  severity: SecuritySeverity;
+  /** 相对 mod 根目录，仅用 `/` 分隔 */
+  file: string;
+  /** 首个命中行号（二进制 / 文件级规则为 null） */
+  line: number | null;
+  /** 前几个命中行号 */
+  lines: number[];
+  /** 命中该规则的行数（或二进制里命中的字面量数量） */
+  count: number;
+  excerpt: string;
+}
+
+export interface SecurityModStats {
+  scannedFiles: number;
+  luaFiles: number;
+  csFiles: number;
+  binaryFiles: number;
+  otherTextFiles: number;
+  skippedFiles: number;
+  unreadableFiles: number;
+  bytesRead: number;
+  /** 触发单文件 / 文件数 / 结果数上限：结果不完整 */
+  truncated: boolean;
+}
+
+export interface SecurityScanMod {
+  key: string;
+  source: SecurityModSource;
+  id: string;
+  folder: string;
+  name: string;
+  modVersion: string | null;
+  gameVersion: string | null;
+  path: string;
+  state: 'scanned' | 'missing' | 'failed';
+  error: string | null;
+  findings: SecurityFinding[];
+  counts: Record<SecuritySeverity, number>;
+  stats: SecurityModStats;
+}
+
+export interface SecurityReport {
+  generatedAt: number;
+  durationMs: number;
+  /** 本报告对应的扫描范围（旧报告可能没有该字段，调用方按 enabled 兼容） */
+  scope?: SecurityScope;
+  available: boolean;
+  reason: string | null;
+  mods: SecurityScanMod[];
+  counts: Record<SecuritySeverity, number>;
+  fileCount: number;
+}
+
+export interface SecurityCommentResult {
+  id: string;
+  /** open=有评论区；closed=正常条目页但没找到评论区标记（可能已关闭）；unknown=无法判断 */
+  state: 'open' | 'closed' | 'unknown';
+  reason: string | null;
+  fetchedAt: number;
+  cached: boolean;
+  error: string | null;
+}
+
+export interface SecurityComments {
+  checkedAt: number;
+  results: SecurityCommentResult[];
+}
+
+/** 公开社区风险源里的一条：仅因多个独立 GitHub 账号举报同一内容指纹而出现，不是确认病毒。 */
+export interface SecurityCommunityEntry {
+  fingerprint: string;
+  status: 'community-flagged';
+  reportCount: number;
+  firstReportedAt: string;
+  lastReportedAt: string;
+  workshopIds: string[];
+  issueNumbers: number[];
+}
+
+export interface SecurityCommunityFeed {
+  schemaVersion: 1;
+  generatedAt: string;
+  threshold: number;
+  windowDays: number;
+  entries: SecurityCommunityEntry[];
+}
+
+/** 主进程返回的 feed 状态；网络失败时若有 last-good 缓存则 available 仍为 true、stale=true。 */
+export interface SecurityCommunityState {
+  available: boolean;
+  source: 'network' | 'cache' | 'none';
+  cached: boolean;
+  stale: boolean;
+  feed: SecurityCommunityFeed | null;
+  fetchedAt: number | null;
+  checkedAt: number;
+  error: string | null;
+  cacheError: string | null;
+}
+
+export interface SecurityModFingerprint {
+  fingerprint: string;
+  algorithm: 'bmm-behavior-v1';
+  files: number;
+  hashedFiles: number;
+  bytes: number;
 }
 
 /** 能完全覆盖某个存档的合集 */

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { stripBom } = require('./mods');
+const { stripBom, parseFilelist } = require('./mods');
 const { ID_RE } = require('./openinsteam');
 
 /** name 必须是 root 的直接子项（不带 .. / 绝对路径 / 盘符跳转） */
@@ -59,6 +59,78 @@ function escapeAttr(s) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** XML 属性值里的实体还原（游戏写路径时会把 & 写成 &amp;、把中文等写成 &#...;） */
+function decodeXmlEntities(s) {
+  return String(s == null ? '' : s)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&amp;/g, '&');
+}
+
+/** 把 config 里的 package path 解析成绝对路径；相对路径按游戏根目录解析 */
+function packageAbsPath(rawPath, settings) {
+  const decoded = decodeXmlEntities(rawPath).replace(/\\/g, '/');
+  if (path.isAbsolute(decoded) || /^[A-Za-z]:\//.test(decoded)) return path.resolve(decoded);
+  const gameDir = settings && settings.gameDir ? path.resolve(String(settings.gameDir)) : '';
+  return gameDir ? path.resolve(gameDir, decoded) : null;
+}
+
+/**
+ * 判断 config 里的一个包路径是不是游戏的 DLC 内容包。
+ *
+ * 不靠 DLC 名字（Home & Harbor / 未来的其它 DLC 都一样）：
+ *   - 已知 gameDir 时，只认 `<gameDir>/DLC/<文件夹>/filelist.xml` 这个结构；
+ *     LocalMods 里恰好叫 DLC 的文件夹不会被误判。
+ *   - 没给 gameDir 时（部分纯函数自检 / 旧调用）退回路径形态判断，但排除
+ *     LocalMods / WorkshopMods / Installed 下的同名目录。
+ * 返回 DLC 文件夹名（已反转义），不是 DLC 返回 null。
+ */
+function classifyDlcPath(rawPath, settings) {
+  const p = decodeXmlEntities(rawPath).replace(/\\/g, '/');
+  const parts = p.split('/').filter(Boolean);
+  if (parts.length < 3) return null;
+  if (parts[parts.length - 1].toLowerCase() !== 'filelist.xml') return null;
+  const folder = parts[parts.length - 2];
+  if (!folder || folder === '.' || folder === '..') return null;
+
+  const gameDir = settings && settings.gameDir ? path.resolve(String(settings.gameDir)) : '';
+  if (gameDir) {
+    const abs = packageAbsPath(p, settings);
+    if (abs) {
+      const rel = path.relative(gameDir, abs);
+      const inside = rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+      if (inside) {
+        const segs = rel.split(path.sep);
+        return segs.length === 3 &&
+          segs[0].toLowerCase() === 'dlc' &&
+          segs[1] === folder &&
+          segs[2].toLowerCase() === 'filelist.xml'
+          ? folder
+          : null;
+      }
+    }
+  }
+  if (parts[parts.length - 3].toLowerCase() !== 'dlc') return null;
+  const before = parts.length >= 4 ? parts[parts.length - 4].toLowerCase() : '';
+  if (before === 'localmods' || before === 'workshopmods' || before === 'installed') return null;
+  return folder;
+}
+
+/** DLC 内容包在 config_player.xml 里的路径（与本地 mod 一样尽量写相对路径） */
+function dlcModPath(settings, folder) {
+  const gameDir = settings && settings.gameDir ? String(settings.gameDir) : '';
+  const abs = gameDir ? path.join(gameDir, 'DLC', folder, 'filelist.xml') : '';
+  if (gameDir && abs) {
+    const rel = path.relative(path.resolve(gameDir), path.resolve(abs));
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return toSlash(rel);
+  }
+  return toSlash(abs);
 }
 
 /** 按游戏自己的写法生成 <contentpackages> 段（沿用原文件的换行风格与缩进） */
@@ -169,6 +241,43 @@ function applyToGame(settings, entries) {
     }
   }
 
+  /*
+   * 保留当前已经启用的 DLC 内容包。
+   *
+   * 合集文件（ModLists/*.xml）里只记录 Workshop / Local 条目；DLC 由游戏自己装、
+   * 自己启用。以前的 applyToGame 会整个重写 <contentpackages>，把 DLC 条目一起删掉，
+   * 这就是工坊用户要求“支持 DLC”的核心问题。
+   * 这里只保留 config 里本来就有的 DLC 条目（不自动启用未启用的 DLC），
+   * 并放在普通 mod 之后，保持游戏自己的写法：DLC/<文件夹>/filelist.xml。
+   */
+  const existingBlock = (raw.match(/<contentpackages>[\s\S]*?<\/contentpackages>/i) || [''])[0];
+  const existingNoComments = existingBlock.replace(/<!--[\s\S]*?-->/g, '');
+  const dlcPackages = [];
+  const seenDlc = new Set();
+  const pkgRe = /<package\b[^>]*\bpath\s*=\s*"([^"]*)"/gi;
+  let pm;
+  while ((pm = pkgRe.exec(existingNoComments))) {
+    const folder = classifyDlcPath(pm[1], settings);
+    if (!folder) continue;
+    const decoded = toSlash(decodeXmlEntities(pm[1]));
+    const dedupe = decoded.toLowerCase();
+    if (seenDlc.has(dedupe)) continue;
+    seenDlc.add(dedupe);
+    let comment = folder;
+    try {
+      const abs = packageAbsPath(pm[1], settings);
+      if (abs && fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+        const info = parseFilelist(abs);
+        if (info && info.name) comment = info.name;
+      }
+    } catch {
+      /* 读不到 DLC 名字就用文件夹名做注释 */
+    }
+    dlcPackages.push({ comment, path: decoded });
+  }
+  const userCount = packages.length;
+  for (const p of dlcPackages) packages.push(p);
+
   const block = buildContentPackagesBlock(packages, eol, indent);
   // 连同该行原有的缩进一起替换，避免生成块自带缩进造成重复缩进
   const replaced = raw.replace(/[ \t]*<contentpackages>[\s\S]*?<\/contentpackages>/i, block);
@@ -184,7 +293,9 @@ function applyToGame(settings, entries) {
       backupName: null,
       changed: false,
       missing,
-      count: packages.length,
+      count: userCount,
+      dlcCount: dlcPackages.length,
+      preservedDlcs: dlcPackages.map((p) => p.comment),
       prunedBackups
     };
   }
@@ -198,7 +309,9 @@ function applyToGame(settings, entries) {
     backupName: path.basename(backup),
     changed: true,
     missing,
-    count: packages.length,
+    count: userCount,
+    dlcCount: dlcPackages.length,
+    preservedDlcs: dlcPackages.map((p) => p.comment),
     prunedBackups
   };
 }
@@ -236,16 +349,35 @@ function readAppliedPackages(settings) {
   const entries = [];
   const re = /<package\b[^>]*\bpath\s*=\s*"([^"]*)"/gi;
   let m;
-  while ((m = re.exec(block[0]))) {
-    const p = toSlash(m[1]);
+  // 注掉的内容不算启用项（例如 <!-- <package path="..." /> -->）
+  const blockNoComments = block[0].replace(/<!--[\s\S]*?-->/g, '');
+  while ((m = re.exec(blockNoComments))) {
+    const decoded = decodeXmlEntities(m[1]);
+    const p = toSlash(decoded);
     const parts = p.split('/').filter(Boolean);
     const last = (parts[parts.length - 1] || '').toLowerCase();
     const parent = parts[parts.length - 2] || '';
     if (last === 'filelist.xml' && parent) {
-      if (/^\d+$/.test(parent)) entries.push({ type: 'workshop', id: parent });
-      else entries.push({ type: 'local', name: parent });
+      const dlcFolder = classifyDlcPath(m[1], settings);
+      if (dlcFolder) {
+        let name = dlcFolder;
+        try {
+          const abs = packageAbsPath(m[1], settings);
+          if (abs && fs.existsSync(abs)) {
+            const info = parseFilelist(abs);
+            if (info && info.name) name = info.name;
+          }
+        } catch {
+          /* 名字读不到就退回文件夹名 */
+        }
+        entries.push({ type: 'dlc', folder: dlcFolder, name });
+      } else if (/^\d+$/.test(parent)) {
+        entries.push({ type: 'workshop', id: parent });
+      } else {
+        entries.push({ type: 'local', name: parent });
+      }
     } else {
-      entries.push({ type: 'unknown', path: m[1] });
+      entries.push({ type: 'unknown', path: decoded });
     }
   }
 
@@ -260,5 +392,8 @@ module.exports = {
   backupPathOf,
   pruneLegacyBackups,
   escapeAttr,
+  decodeXmlEntities,
+  classifyDlcPath,
+  dlcModPath,
   toSlash
 };

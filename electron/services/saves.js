@@ -213,7 +213,7 @@ function modlistNameSets(dir, mods) {
   const byFolder = new Map();
   for (const m of mods || []) {
     if (m.source === 'workshop') byId.set(String(m.id), m);
-    else byFolder.set(String(m.id), m);
+    else if (m.source === 'local') byFolder.set(String(m.id), m);
   }
 
   let files;
@@ -275,20 +275,31 @@ function listSaves(settings, mods) {
 
   const byName = buildNameIndex(mods);
   const sets = modlistNameSets((settings && settings.modListsDir) || '', mods);
+  /*
+   * DLC 是游戏自己的内容包，也不会写进合集文件。存档的 selectedcontentpackagenames
+   * 如果记了 DLC 的名字，不能把它当作“缺失的 mod”或拿来破坏合集比较；
+   * 但列表里仍要认出来（标为 DLC），否则用户会以为存档少了个东西。
+   */
+  const dlcNames = new Set(
+    (mods || []).filter((m) => m.source === 'dlc').map((m) => normName(m.realName || m.name))
+  );
 
   for (const s of saves) {
     const set = new Set();
     s.mods = s.mods.map((n) => {
-      set.add(normName(n));
-      const m = byName.get(normName(n));
+      const k = normName(n);
+      const isDlc = dlcNames.has(k);
+      if (!isDlc) set.add(k);
+      const m = byName.get(k);
       return {
         name: n,
+        dlc: isDlc || (m && m.source === 'dlc') || undefined,
         // 只带界面需要的字段，别把整个 mod 对象塞进 IPC
         mod: m ? { source: m.source, id: m.id, name: m.name } : null
       };
     });
     set.delete('');
-    s.missingCount = s.mods.filter((x) => !x.mod).length;
+    s.missingCount = s.mods.filter((x) => !x.mod && !x.dlc).length;
 
     // 「完全一致」：两边集合相等
     const exact = sets.find((l) => l.names.size === set.size && [...set].every((n) => l.names.has(n)));

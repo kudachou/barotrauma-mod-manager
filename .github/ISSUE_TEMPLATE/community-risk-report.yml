@@ -1,0 +1,73 @@
+name: 社区风险举报
+description: 举报疑似恶意的工坊 mod。举报会公开显示；自动汇总达到阈值后，客户端显示「社区多人举报」，不等同于人工确认的病毒结论。
+title: "[社区风险举报] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **提交前请确认：**
+        - 这是公开 Issue，任何人的 GitHub 账号、正文和证据都会公开；不要上传恶意程序、密钥或隐私信息。
+        - 只填写实际安装过的 **工坊 mod**。没有按照下面格式填写的普通 Issue 不参与自动汇总。
+        - 先在管理器的「安全检查」页扫描，再在目标 mod 卡片底部的 **社区风险举报（手动）** 点「复制指纹」。软件只帮你复制，不会自动提交任何内容。
+        - 同一内容指纹在滚动窗口内被 **至少 3 个不同 GitHub 账号** 举报才会进入社区风险源；重复开 Issue 不会重复计数。
+        - 这是「社区多人举报」信号，不是安全团队复核或杀毒结论。软件不会自动删除 mod 或阻止启动；报告过期或关闭后会从汇总移除。
+
+  - type: dropdown
+    id: report-format
+    attributes:
+      label: 报告格式
+      description: 自动汇总靠这一项识别表单，请不要修改默认值。
+      options:
+        - community-risk-v1
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: workshop-id
+    attributes:
+      label: 工坊 ID
+      description: 填写工坊链接 `...?id=1234567890` 里的纯数字 ID，不要带网址或空格。
+      placeholder: "1234567890"
+    validations:
+      required: true
+
+  - type: input
+    id: fingerprint
+    attributes:
+      label: 内容指纹
+      description: 在管理器「安全检查」→ 目标 mod 卡片的「社区风险举报（手动）」点「复制指纹」，粘贴到这里。必须是 64 位十六进制；它对应脚本、配置、程序集等行为内容，纯图片/音频不影响。
+      placeholder: 64 位十六进制内容指纹
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 问题类别
+      description: 选择最接近的一类；不确定可选「其他可疑行为」。
+      options:
+        - 疑似恶意代码或后门
+        - 窃取账号、文件或隐私
+        - 破坏游戏、存档或设备
+        - 强制外联、下载或执行
+        - 其他可疑行为
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 判断依据
+      description: 写明可疑的文件和代码位置、行为或可复现步骤。可以贴代码摘录或公开链接；请不要贴隐私信息、密钥或恶意程序本体。
+      placeholder: 哪个文件、哪一行做了什么？你实际观察到了什么？
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我确认这是基于实际安装的文件或可复现行为作出的风险举报，不是针对作者的攻击；我知道「社区多人举报」不等于已确认病毒。
+          required: true

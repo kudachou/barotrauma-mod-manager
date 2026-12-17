@@ -3,7 +3,7 @@
 > 这份文档是给「下一个接手的人 / 下一个 AI 对话」看的。目标：读完它就能继续干活，
 > **不需要重新翻代码，也不需要重新推导下面已经验证过的结论**（那些结论都标了证据）。
 >
-> 最后更新：v0.4.0 发布之后。
+> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总；当前工作区改动尚未 commit / push）。
 
 ---
 
@@ -11,8 +11,8 @@
 
 - **是什么**：替换潜渊症（Barotrauma）自带 mod 管理器的桌面工具。Electron 33 + React 18 + TS + Vite 5，无 UI 框架、手写暗色 CSS。
 - **在哪**：仓库 `D:\DSH\barotrauma-mod-manager`（工作区根是 `D:\DSH`，仓库在子目录里）。GitHub：`kudachou/barotrauma-mod-manager`。
-- **现状**：`package.json` 版本 **0.4.0**，已发布 Release（非 draft、非 prerelease）。`main == origin/main == 4e56b8e`，工作区干净。所有自检脚本通过。
-- **在做的事**：用户本地数据问题排查（详见 §6），有一个待用户拍板的选择。
+- **现状**：`package.json` 版本 **0.4.4**，HEAD 是 `84296af`。当前工作区带有一组未提交的 **DLC 支持 + 手动安全检查页 + 社区风险标记** 改动（含 `plugin.assembly` 插件程序集需复核规则、安全页的「已启用 / 未启用」检测范围选项、「安全白名单 / 可点击的高关注与需复核统计筛选 / 每 mod 4 条需复核折叠」，以及只读 GitHub 社区风险源、内容指纹、手动举报辅助和 GitHub Actions 汇总；尚未 commit / push）；相关自检通过，见 §4.9–§4.10。
+- **在做的事**：等用户验收此次改动。社区风险源的 Issue 表单、工作流、种子 feed 都只在本地，**尚未部署到 GitHub**，远端 Actions 没有真实跑过；上面 §6 仍有之前留下的待用户拍板的问题。
 - **最容易踩的坑**：本机沙箱（§2）和「不许碰游戏真实文件」（§2 末尾）。
 
 ---
@@ -53,13 +53,17 @@ $env:VITE_DEV_SERVER_URL='http://127.0.0.1:5273'; pnpm exec electron .        # 
 ### 1.3 自检（改动后必须跑，见 §5）
 
 ```powershell
-node scripts/test-backend.cjs                    # 后端逻辑，合成样本，不依赖本机数据（约 296 处断言）
+node scripts/test-backend.cjs                    # 后端逻辑，合成样本，不依赖本机数据（361 PASS）
+node scripts/test-dlc-security.cjs                # 本次：DLC 识别/保留 + 安全检查后端 + 白名单存储（110 PASS；合成样本，评论区注入 fetch，不联网）
+node scripts/test-community-risk.cjs               # 本次：内容指纹、Issue Form 解析/去重/阈值/窗口、feed 校验、last-good 缓存降级（52 PASS；全部合成，不联网）
 node scripts/test-preview.cjs                    # 封面服务（需要联网，7 处断言）
 pnpm exec electron scripts/smoke-app.cjs         # 端到端冒烟（真实目录，只读）
 pnpm exec electron scripts/shots.cjs             # 界面截图 + 滚动/交互校验
 pnpm exec electron scripts/test-desc-scroll.cjs  # 工坊描述真的能滚（发真实滚轮事件）
 pnpm exec electron scripts/test-apply-ui.cjs     # 应用到游戏：点一次界面就刷新（15）
 pnpm exec electron scripts/test-saves-ui.cjs     # 存档页（32）
+pnpm exec electron scripts/test-security-ui.cjs  # 本次：安全页手动触发、两范围、白名单单个/批量/持久化、筛选、4↔5 折叠、只读、DLC 展示、评论区不联网桩（155 PASS）
+pnpm exec electron scripts/test-community-ui.cjs # 本次：社区风险面板、扫描后按指纹匹配/不符/过期、证据链接、离线降级、复制指纹；社区/评论/外链 IPC 用合成桩（38 PASS，隔离目录）
 pnpm exec electron scripts/test-sync-ui.cjs      # 工坊更新同步进游戏（28）
 pnpm exec electron scripts/test-share-ui.cjs     # 合集导入导出 + 未订阅清单（16）
 pnpm exec electron scripts/test-browse-ui.cjs    # 浏览工坊：没 key / key 失效（15）
@@ -74,6 +78,9 @@ node scripts/compare-mod-dirs.cjs "<A>" "<B>"    # 诊断：两个 mod 目录是
 ```
 
 - `test-*.cjs` 用**隔离的 `userData` + 临时目录**跑真实 IPC，**不会**碰游戏目录。
+- 本次新增的 `test-dlc-security.cjs`（110 个 PASS）和 `test-security-ui.cjs`（155 个 PASS）也只用合成样本：后者把 `security:comments` IPC 换成不联网桩；不要为了「验证得真一点」去点真实工坊页面或写真实游戏目录。
+  不要在仓库里写入真恶意样本或可直接执行的下载命令；规则样本用字符串拼接在临时目录里生成，跑完删除。
+- 本次新增的 `test-community-risk.cjs`（52 PASS）不联网；`test-community-ui.cjs`（38 PASS）把 `security:community:get` 和 `security:comments` 换成合成桩，`security:fingerprint` 包装真实指纹实现并计数，`shell:openExternal` 也换成记录 URL 的桩，不打开浏览器。旧的 `test-security-ui.cjs` 增加了「社区 feed 不可用」桩，仍为 155 PASS。**没有对真实 GitHub Actions、raw 地址或提交 Issue 做端到端验证**；不要为测试真的发 Issue、push 或写真实 userData。
 - 临时目录统一走 `scripts/_tmpdir.cjs` 的 `freshDir()`。以前每个脚本都在模块顶层
   `rmSync` 固定目录，上一次跑被强行中断时 Chromium 的 GPU 缓存还锁着，`rmSync` 抛的
   EPERM 没人接，会弹「主进程崩溃」错误框（`force: true` 只压得住"文件不存在"）。
@@ -284,7 +291,11 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 | `services/settings.js` | 目录设置读写 | `backupDir()` = LocalMods 同级 `ModManagerBackups`；`localAppDataDir()` 只能靠环境变量（electron 没有 `localAppData` 这个 getPath 键） |
 | `services/mods.js` | 扫描 mod、解析 `filelist.xml`、版本对比 | 工坊 mod 按 id，本地 mod 按**文件夹名** |
 | `services/modlists.js` | 合集读写 | 导出 `parseModlistText(raw, fallbackName)`、`xmlUnescape`；`parseModlistFile` 是它的包装 |
-| `services/config.js` | 应用到 `config_player.xml` | 见 §4.2 |
+| `services/config.js` | 应用到 `config_player.xml`、识别/保留 DLC | 见 §4.2、§4.9 |
+| `services/security.js` | 手动安全检查（纯 Node，无第三方依赖） | 离线静态扫描 + 工坊评论区可见性；见 §4.9 |
+| `services/securitywhitelist.js` | 本机安全白名单存储（纯 Node） | add 去重 / 批量上限 / key 校验 / 容错读取；`<userData>/security/whitelist.json`；见 §4.9 |
+| `services/modfingerprint.js` | 安全检查的只读内容指纹（纯 Node） | `bmm-behavior-v1`；只完整哈希行为文件，其它资源只看路径+大小；不写盘；见 §4.10 |
+| `services/communityrisk.js` | 固定 GitHub 社区风险源：拉取、schema 校验、过期过滤、last-good 缓存 | 1 MiB / 8 秒 / TTL 10 分钟；失败降级为 stale cache；见 §4.10 |
 | `services/saves.js` | 解析 `.save`，反查「这存档当时启用了哪些 mod」 | 见 §4.3；只 import `./mods`、`./modlists`，**不依赖 electron**（方便纯 Node 自检） |
 | `services/installsync.js` | 把 Steam 已下载、游戏还没装的工坊更新同步进 `Installed` | 见 §4.4 |
 | `services/workshopbrowse.js` | 浏览工坊（QueryFiles：搜索/排序/分类） | 见 §4.5；`SORTS.top === 0` 这种「假值」坑在这 |
@@ -303,11 +314,12 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 
 | 文件 | 说明 |
 | --- | --- |
-| `App.tsx` | 五个视图 `library / browse / collections / saves / settings` + 顶栏（有未同步项时显示「同步到游戏 N」） |
+| `App.tsx` | 六个视图 `library / browse / collections / saves / security / settings` + 顶栏（有未同步项时显示「同步到游戏 N」） |
 | `components/LibraryView.tsx`、`ModCard.tsx`、`ModDetailModal.tsx`（36 KB，最大） | Mod 库 |
 | `components/CollectionsView.tsx`（26 KB） | 合集编排、应用到游戏、导入导出、未订阅过滤 |
 | `components/BrowseView.tsx`、`BrowseDetailModal.tsx` | 浏览工坊 |
 | `components/SavesView.tsx` | 存档反查 |
+| `components/SecurityView.tsx`（+ `i18n/security.ts`） | 独立安全检查页：只点按钮才扫描；自管状态，离开页面重置；检测范围「已启用 / 未启用」、免责声明、规则命中、评论区状态、局限说明；安全白名单（单个 / 批量 / 移出）、高关注与需复核统计筛选、需复核默认 4 条折叠 |
 | `components/SyncModal.tsx` | 同步到游戏（计划 → 执行 → 进度） |
 | `components/ShareModal.tsx` | 分享/导入合集 |
 | `components/SettingsView.tsx`、`BackupModal.tsx`、`UpdateBanner.tsx`、`Sidebar.tsx`、`Toasts.tsx`、`Icons.tsx` | 其余 |
@@ -338,9 +350,11 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - 备份：**固定一个** `config_player.xml.bak`，每次应用覆盖（用户投诉过堆了十几个带时间戳的备份）。
   `pruneLegacyBackups()` 用严格正则删历史 `.bak-YYYYMMDD-HHMMSS`。
 - 幂等：如果替换前后内容相同，直接返回 `changed:false`，**不写文件、不动备份**。
-- 返回 `{ backup, backupName, changed, missing, count, prunedBackups }` 给界面。
+- 返回 `{ backup, backupName, changed, missing, count, prunedBackups, dlcCount, preservedDlcs }` 给界面；`count` 仍只算合集里的用户条目。
 - **应用本身一次点击就生效**；用户当初说的「要点两下」是**界面没刷新**（见 §5.3），
   修法是在 `CollectionsView.applyCurrent()` 里 apply 之后 `await onRefresh()`。
+- **DLC**：`readAppliedPackages()` / `classifyDlcPath()` 识别 `<gameDir>/DLC/<folder>/filelist.xml`，返回 `{ type:'dlc', folder, name }`（`name` 从 filelist 解码 XML 实体；`LocalMods/DLC/...` 与 `Installed/DLC/...` 不误判成 DLC）。DLC 不进 mods、不写进合集文件。
+- `applyToGame()` 从旧 config 读取当前已启用的 DLC（去重），追加在新的用户条目之后；**原来没启用的 DLC 不会自动加入**。`dlcCount` / `preservedDlcs` 告诉界面保留了几项。
 
 ### 4.3 存档格式与「该用哪个合集」的匹配语义
 
@@ -430,6 +444,48 @@ electron/services/*.js     业务逻辑；其中只有 settings.js / updater.js 
 - 分享格式：`FORMAT = 'bmm-modlist'`，支持 xml / json / 纯文本三种；导入时能从任意文本里挖
   （`id=`、`?id=`、行首裸数字）并去重，挖不到就报错。
 
+### 4.9 手动安全检查与 DLC（本次新增，尚未提交）
+
+**DLC**
+- 识别 `<gameDir>/DLC/<folder>/filelist.xml`（`config.classifyDlcPath` / `readAppliedPackages`）；`LocalMods/DLC/...`、`Installed/DLC/...` 不算 DLC。filelist 里的 XML 实体会解码（`Home &amp; Harbor Expansion` → `Home & Harbor Expansion`）。
+- `scanAll()` 现在额外返回 `dlcs`（不进 `mods`）；`appliedKeys` 里是 `dlc:<folder>`。合集匹配 / 存档覆盖比较前会过滤 DLC；`scanAll().summaries` 也不把 DLC 当 mod。`SavesView` 的 `entriesFromSave` 跳过 DLC，不写进合集、不算 skipped / missing；存档明细里仍单独标 `DLC`。
+- 前端「合集 → 游戏当前应用」把 `dlc:<folder>` 解析成 DLC 行，显示真实名称、版本、文件夹和小标签 `DLC`；DLC 不是缺失 mod。
+- `applyToGame()` 保留旧 config 里当前已启用的 DLC：去重后追加在新用户条目末尾，不自动启用未启用的 DLC，不改 DLC 文件。已在合成 config 上测过：保留、去重、二次应用幂等、`.bak` 不丢、段外内容不变。只在真实 config 上做过只读 `readAppliedPackages` 核对，**没有写真实游戏目录**。
+
+**安全检查（`electron/services/security.js`，纯 Node，无第三方依赖）**
+- 入口（扫描 / 评论区）：两个手动 IPC —— `security:scan`（接收界面传入的 `scope`）→ `scanSecurity(getSettings(), { scope })`；`security:comments` → `checkWorkshopComments(ids, {cacheDir: <userData>/security})`。preload 是 `securityScan(scope)` / `checkSecurityComments(ids)`；启动、`scanAll`、进入页面都**不会**自动调用。`SecurityView` 只在点按钮后调用，离开页面 state 重置。白名单另有 `security:whitelist:get/add/remove` 三个 IPC（见下）。
+- `scope` 只接受 `enabled`（默认，兼容旧调用；非法值回退到 enabled）或 `disabled`。`enabled` 仍扫 `readAppliedPackages()` 当前启用的本地 / 工坊 / DLC 内容包（按启用顺序；被注释掉的条目不算）。`disabled` 则从 `scanDir()` 的本地 Mod 库、工坊订阅目录、以及 `installedWorkshopDir` 里只存在于 Installed 的残留枚举未启用包，并用 `readAppliedPackages().entries` 的 `workshop:<id>` / `local:<name>` 键排除当前启用项；**DLC 不参与未启用**（官方内容，不是用户 mod）。工坊包扫描游戏实际加载的 `installedWorkshopDir/<id>`；已订阅但缺 Installed 副本的仍列出并标 `missing`，不丢弃。未见 `config` 或没有设置时，两种 scope 都返回 `available:false` + reason + 空 `mods`，因为无法可靠算出启用集合。
+- `scanSecurity` 返回 `{ generatedAt, durationMs, scope, available, reason, mods, counts, fileCount, limits }`；每个包 `{ key, source, id, folder, name, modVersion, gameVersion, path, state, error, findings, counts, stats }`。状态：`scanned` / `missing` / `failed`（未知路径为 unknown 包）。未启用报告聚合后按「高关注 → 需复核 → 提示 → 无命中 → 非 scanned」排序（同级保持库顺序），方便在几百个包里先看命中；已启用报告保持 config 加载顺序。
+- 只读、不执行任何 mod 代码、不写盘、不跟随符号链接；规则 30 条，分 `high` / `medium` / `info`，导出 `RULE_SEVERITIES`。文本按扩展名匹配；DLL/EXE 只搜高信号字面量（不反编译）。`plugin.assembly` 是独立声明检查：只对本地 / 工坊内容包，按 `filelist.xml` 的 `<PluginInfo file=…>` → 清单里的 `<MainAssemblyInfo assemblypath=…>` 解析；把 mod 内实际存在且属于二进制扩展的程序集按清单汇总为一条 `medium`，`excerpt` 列相对路径。忽略 XML 注释、缺失文件、重复引用、`../` / 绝对路径 / UNC / URL；不读 mod 外文件，不评价程序集行为。官方 DLC 来源不套用此规则（官方 DLC 自带程序集，避免误报）。`file.executable`、`config.path-outside`（仅 filelist / plugininfo / modconfig）、`file.masquerade` 是文件名 / 内容启发式，不要描述成「确认恶意」。
+- 限制都在 `LIMITS` 并把截断写进 `stats.truncated`：每包最多 12000 条目、文本 8 MB、二进制 24 MB、每包最多 160 条 findings、摘录 240 字符、每条最多 5 个行号。摘要里的 `fileCount` / `counts` 是各包汇总。
+- 工坊评论区：`parseCommentSection(html)` 只看页面结构 —— 有 `commentthread_comment` / `commentthread_commentarea` 类或 `id="commentthread_..."` → `open`；有 `workshopItemTitle` 但没有评论标记 → `closed`（`no-comment-markup`）；空响应 / 非正常条目页 → `unknown`（`empty-response` / `no-item-page`）。**不解析评论内容，不下风险结论。**
+- `checkComments(ids, options)`：只接受最多 50 个纯数字 id、去重、可注入 `fetchText`（测试都用它，不联网）；默认懒加载 `workshopsync.fetchText` 请求 `https://steamcommunity.com/sharedfiles/filedetails/?id=<id>`。`open` / `closed` 写 `<cacheDir>/comments.json`（version 1，TTL 10 分钟）；`unknown` 和网络错误不缓存；异常变成 `unknown/network-error` 不向上抛。`force:true` 绕过缓存。
+- 自检：`test-dlc-security.cjs`（110 PASS）覆盖 30 条规则全命中（含 `plugin.assembly` 的 filelist 引用、实体解码、去重、缺失/注释/越界排除、DLC 来源排除）、行号/次数聚合、截断、只读不变、DLC 名称/保留/去重/幂等、评论区解析与缓存/force/TTL/错误/上限，以及 scope 默认值/非法值、未启用枚举（本地 / 订阅工坊 / 仅 Installed 残留 / 订阅缺 Installed）、已启用与 DLC 排除、影响汇总、排序和 config 不可用；`test-security-ui.cjs`（155 PASS）覆盖进入不自动扫描、范围二选一、默认已启用、切换范围清空旧报告且不自动扫描、按钮后才请求、DLC 展示、命中与干净结论、插件程序集需复核的 UI 展示、未启用本地/工坊样本的扫描与排序展示、未启用不请求评论区、只读、评论区（IPC 用不联网桩）。`SecurityView` 的评论区只对 `enabled` 报告调用，`report.scope === 'disabled'` 时显示「只做离线扫描」的说明；切换范围会递增序号作废旧评论区异步结果，且扫描中禁用范围按钮。
+- **未验证 / 注意**：没有对真实 Steam 页面做联网检查（页面结构变化可能让结果变成 `closed` 或 `unknown`，都只是线索）；没有在真实启用 DLC 的配置上点应用或启动游戏；真实 config 仅只读。不要在仓库里写入真恶意样本或完整下载命令；合成样本只在临时目录生成并已清空。
+- **安全白名单 / 筛选 / 折叠（本次追加）**：
+  - 存储 `electron/services/securitywhitelist.js`：`<userData>/security/whitelist.json` 为 `{version:1, items:[{key,name,addedAt}]}`。key 仅接受 `workshop:<数字>` / `local:<目录名>` / `dlc:<目录名>`；add 接收数组、按 key 去重并保留旧 `addedAt`、可更新显示名、单次上限 5000；remove 接收 key 数组；没有文件 / JSON 损坏时读成空名单，写入失败会抛回渲染层显示错误。主进程 `security:whitelist:get/add/remove` 只把主进程拼出的路径交给 service，渲染层只传 key/name，不传路径。`src/api.ts` mock 有同名内存实现和类型 `SecurityWhitelistEntry`。
+  - UI 语义：扫描报告仍是原始的完整数据；`SecurityView` 把白名单 key 命中的 mod 从 `activeMods` 里去掉后重算内容包数、读取文件数和三类命中数，白名单本身不会修改扫描、评论检查或任何 mod 文件。白名单全局不分范围；移出后原报告立刻重新显示（无需重扫）；名单里已不存在于当前报告的项目也能删。只有 `state === 'scanned'` 且来源为 local / workshop 的卡片才有加入按钮；`unknown` / missing / failed / DLC 不提供。全部当前内容包都被隐藏时显示专用空状态，并保留白名单入口。评论请求仍按原始报告的工坊 mod 发（避免移出白名单后旧评论状态丢失）。
+  - 单个「加入白名单」在卡片头部；「批量加入白名单」只对 `filteredMods` 中可加入的项显示复选框，可逐项勾选 / 「全选当前结果」/「取消批量选择」；全选只取当前筛选结果。切换严重度筛选、开始新扫描或换范围会清空选择与展开状态；加入成功退出勾选模式并清空已选。展示 / 保存顺序来自 IPC 返回的名单；白名单面板是原生 `<details>`，默认折叠，逐项「移出」显示名称、key 和带名称的 `aria-label`。
+  - 筛选：`severityFilter: SecuritySeverity[]`，仅 `高关注` / `需复核` 两个统计框是 `<button aria-pressed>`；点击独立切换，可同时选两类，命中条件是对应 `counts[s] > 0`，卡片只列所选严重度的 findings。顶部统计数字仍是白名单后的全局值（不随筛选改变）；下方状态写「仅显示：… · N 个内容包 / M 条命中」。再次点同一按钮或点「清除筛选」取消。数量归零且未激活时按钮 disabled；已激活的按钮即使数量变成 0 仍可点击取消。筛选后无内容包时显示空状态。
+  - 折叠：`REVIEW_PREVIEW = 4`，仅对 `severity === 'medium'` 的 findings；先按当前严重度筛选，再对需复核计数，每个 mod 默认最多显示前 4 条；总数 > 4 才出现 `<button class="security-fold-toggle" aria-expanded>`「展开其余 N 条需复核」/「收起需复核」。高关注、提示不受影响；展开状态 `expandedReview` 在父组件，按 `m.key`，新扫描 / 换范围 / 切换筛选时清空，评论异步回来不变。筛选状态里的命中数包含被折叠的命中（例如 5 条需复核 mod 折叠时显示 4 条，但状态行写 9 条总命中）。
+  - 自检：`test-dlc-security.cjs` 新增 18 项白名单存储用例（缺文件、批量去重/幂等、名称清理、倒盘重读、移除、损坏 JSON 容错、畸形条目、错误输入上限；共 110 PASS）；`test-security-ui.cjs` 共 155 PASS，新增启用范围筛选按钮 / 清除、单个白名单 / 统计重算 / 离开重进持久化 / 重扫后仍隐藏 / 移出恢复，未启用范围 5 条 vs 4 条的折叠边界（含同一卡高关注不被折叠）、筛选与折叠组合、筛选变更清空展开、批量勾选 / 全选当前结果 / 取消 / 加入 / 移出、全部白名单专用空状态及逐个移出恢复，并检查写入隔离 `userData/security/whitelist.json`。测试夹具追加了两个未启用本地样本（`uidisabledmany`：1 high + 5 medium / 6 file；`uidisabledfour`：4 medium / 5 file），所以该合成未启用报告从 3 包 / 5 文件变成 5 包 / 16 文件 / 3 high / 9 medium；真实游戏目录未动。
+- **最终验证（白名单 / 筛选 / 折叠）**：`pnpm exec tsc --noEmit`、`pnpm build` 通过；`node scripts/test-dlc-security.cjs` 110 PASS；Electron `scripts/test-security-ui.cjs` 155 PASS（隔离 userData）；`node scripts/test-backend.cjs` 361 PASS。另在隔离 Electron 中查看了白名单展开、启用范围筛选提示、未启用范围 high+medium 复合并筛选下的折叠卡片截图，未发现布局异常。没有对真实 userData 写白名单，真实目录只读；未实测人工点击真实大报告（133 包 / 85 条需复核）下的滚动与性能。
+- **真实只读复测（`plugin.assembly` 补充后）**：当前启用 4 个内容包 / 1371 文件，汇总 0 high / 5 medium / 0 info；`local:DlcCheckPass` 命中 1 条 `plugin.assembly`（`PluginInfo.xml`，excerpt 为 `Windows/Server/DlcCheckPassServer.dll · Windows/Client/DlcCheckPassClient.dll`），官方 `dlc:Home & Harbor` 未命中，LuaCsForBarotrauma 仍为原来的 4 条需复核、`[X.E.R.B]…` 0 条。最终构建重新打开后的真实界面复扫摘要同为 4 个内容包 / 1371 文件 / 高关注 0 / 需复核 5 / 提示 0。
+- **真实未启用只读复测（scope 选项）**：用自动检测到的真实路径（显式传入 `os.homedir()/AppData/Local`，因为纯 Node 环境没有 `LOCALAPPDATA`，否则 Installed 会变相对路径）跑 `scanSecurity(s, {scope:'disabled'})`：133 个内容包（106 个已订阅未启用的工坊包 + 1 个仅 Installed 残留 + 26 个本地未启用；已启用 2 工坊 + 1 本地 + 1 DLC 被排除），全部 `scanned`，读取 8336 个文件 / 159,064,746 字节（约 152 MB），耗时约 9.2 秒；汇总 4 high / 85 medium / 0 info。该次不联网、不写盘；真实 `enabled` 同一路径复测仍为 4 包 / 1371 文件 / 0 high / 5 medium / 0 info。未启用报告有 2 个包触发 `stats.truncated`（管理器自带的安装包样本，条目超过 12000 上限）；这不是扫描错误，界面会显示「结果不完整」。注意 `dofile` / `dotnet.file-write` 等 medium 多为正常写法，不能当风险结论；`dotnet.assembly` 的高关注样本也可能是注释误报，需要人工看。
+
++### 4.10 社区风险标记自动汇总（本次新增，尚未提交、尚未部署到 GitHub）
+
+- **边界与目标**：玩家在浏览器里的公开 GitHub Issue 表单举报；管理器只读固定 `community/feed.json`、按内容指纹核对并显示「社区多人举报」，不是病毒或人工确认，不增删本地命中数、不删 mod、不阻止启动。软件**没有**内嵌举报表单、上传/提交/投票 IPC，也没有 GitHub 写令牌。管理器额外的 IPC 只有 `security:community:get` 和 `security:fingerprint`（preload：`getSecurityCommunityFeed(force?)`、`securityModFingerprint(dir)`）；没有 `submitReport` 之类的通道。
+- **文件链路**：`.github/ISSUE_TEMPLATE/community-risk-report.yml` → 公开 Issue 正文的 `### 报告格式` 等字段 → `.github/workflows/community-risk.yml` 的 `build`（`scripts/community-feed.cjs --out "$RUNNER_TEMP/community-feed/feed.json"`）→ artifact `community-feed` → `publish` 只 `git add -- community/feed.json` 后提交。工作流顶层 `permissions: {}`，`build` 仅 `contents: read` + `issues: read`，`publish` 仅 `contents: write`；一个 concurrency group、不取消进行中运行。Issue 的 title/body 从不插入 `run`、提交信息或日志；commit message 固定。需要真实 push 到默认分支后 GitHub 才会显示表单/运行 Actions。
+- **触发**：`issues` 的 opened / edited / deleted / reopened / closed / transferred、每日 `cron: '23 3 * * *'`、`workflow_dispatch`。GitHub scheduled workflow 可能被暂停；下一个 issue 事件或手动运行会重建；客户端还按 `now - windowDays` 过滤旧条目的 `lastReportedAt`，所以不依赖定时任务保正确性。无额外服务器/仓库 Secret，只用 GitHub 内置 `GITHUB_TOKEN`。
+- **Issue 汇总**：`scripts/community-feed.cjs` 只读开放 issues（分页、过滤 PR），只认带报告格式标记的 Issue。校验工坊 ID（1–20 位数字）、64 位 hex 指纹（统一小写）、固定五类中文类别、非空且 ≤12000 字符的依据、确认勾选；GitHub Issue Form 只负责必填与下拉选项，它不支持 `regex:`，所以格式在服务端重新校验。同一 GitHub 登录名（lowercase）对同一指纹只算一次（取最早一条有效报告），Bot 忽略，closed 和窗口外/未来超过 5 分钟的报告忽略。默认滚动窗口 90 天、阈值 3 个不同账号（环境变量可调但需保持 feed 客户端兼容）；达阈值才生成 entry，`issueNumbers` 是最新至多 20 条再升序，`workshopIds` 取被计数的独立报告去重。证据原文、标题和用户 login 都不进入 feed。
+- **feed 协议**：`electron/services/communityrisk.js` 的 `validateCommunityFeed` 严格校验 `{schemaVersion:1,generatedAt,threshold(2..100),windowDays(1..3650),entries}`。entry 为 `{fingerprint,status:'community-flagged',reportCount,firstReportedAt,lastReportedAt,workshopIds,issueNumbers}`（时间为规范 UTC ISO；状态不是「确认恶意」）。任何不规范/重复指纹/大小写错误等整份源拒绝，限 2000 条；`serializeCommunityFeed` 再校验并生成稳定 JSON。`activeCommunityEntries` 是客户端滚动窗口兜底过滤。固定 URL 是 `https://raw.githubusercontent.com/kudachou/barotrauma-mod-manager/main/community/feed.json`；仓库改名或默认分支变化要改客户端。
+- **只读拉取与降级**：`getCommunityRiskFeed({cacheFile,force,...})` 写 `<userData>/security/community-cache.json`（version1、fetchedAt、etag、feed；临时文件原子 rename）。10 分钟 TTL 内非强制直接读缓存，不发网络；手动刷新 `force=true`。网络成功且 schema 合法才更新缓存。`Content-Length` 和流式字节都限制 1 MiB，8 秒超时；失败/坏源/超时且已有缓存则返回 `available:true,source:'cache',stale:true` + 错误消息并保留 last-good，无缓存则 `available:false,source:'none',feed:null`；缓存写失败仍可返回网络 feed 的 `cacheError`。`handle('security:community:get')` 在 `userData/security` 下拼路径，不接收 renderer 传入 URL/路径。
+- **指纹**：`electron/services/modfingerprint.js` 纯 Node、只读、无第三方依赖。`ALGORITHM='bmm-behavior-v1'`，种子字符串 `bmm-behavior-v1\0` + 稳定排序的相对路径和内容做 SHA-256；扩展名集合与 security 的 TEXT/BINARY/EXECUTABLE 一致（lua/cs/xml/json/cfg/dll/exe/jar 等）完整流式纳入内容，其它纯资源仅 `resource\0相对路径\0size\0`，因此复制到别的安装路径同值，换封面不变，改脚本/配置/程序集或改名会变。上限 `maxEntries:50000`、`maxHashedBytes:512MB`，超限/缺失/读取时大小变化抛带 code 的错误；不返回假指纹。这不是整目录归档校验和，也不判断行为；算法或扩展名集合改变必须升级算法版本。
+- **UI 语义**：`SecurityView` 进入时自动调用 community get（不自动本地扫描）；「刷新风险源」是 force；`runScan` 重新读取 feed，新扫描完成后清指纹并在需要时按需计算（换范围也清）。只为 `report.mods` 中 `source==='workshop'`、`state==='scanned'` 且工坊 ID 在**当前客户端有效条目**的 workshopIds 中、未被白名单隐藏的 mod 计算指纹；按完整指纹查 active entry（工坊 ID 相同但内容变化不标）。卡片顶部独立显示「社区多人举报」、独立账号数、最近时间和证据 `#N` 按钮（`api.openExternal` 到该 Issue）；面板显示来源（network/cache/stale/unavailable）、阈值/窗口、有效标记数、已匹配 mod 数和错误，不计入本地高/中/提示。详情默认折叠的「社区风险举报（手动）」有工坊 ID、可选指纹、复制（有缓存用缓存、没有按需算，写 `navigator.clipboard` 后只显示成功提示）和打开 GitHub 表单；没有自动填表/提交。所有新增文案在 `src/i18n/security.ts` 的 zh/en。
+- **自检/验证**：`node scripts/test-community-risk.cjs` 52 PASS（确定/复制/资源不变/脚本变化/改名；Issue Form 解析和拒绝普通/错误格式/未确认；同账号去重、阈值、关闭/过期/未来、issueNumbers 上限；feed 畸形拒绝、窗口过滤；网络成功写缓存、TTL、force、失败/坏 JSON last-good、无缓存/过大/坏 schema；GitHub API 桩）。Electron `scripts/test-community-ui.cjs` 38 PASS（隔离 userData+合成游戏和真实指纹；进入不扫描不指纹；扫描后只读有效候选；命中/不符/过期；统计仍为 0；Issue/表单只 openExternal；stale 保留、不可用清标记但本地报告仍在、恢复不重算；复制指纹=真实算法且 D 未命中按需计算）。旧 `test-security-ui.cjs` 155 PASS（新增 feed 不可用桩）；`test-dlc-security.cjs` 110 PASS；`test-backend.cjs` 361 PASS；`pnpm exec tsc --noEmit`、`pnpm build` 通过。用临时 js-yaml 检查了表单/工作流语法、labels 与 parser 的类别一致、权限拆分，以及种子 feed 合法（检查后删除临时脚本）；查看过修复后构建的 before-scan / matched / stale 截图无溢出，截图目录已删。
+- **未验证 / 注意**：工作区全部改动尚未 commit/push，GitHub Actions 没有真实运行，raw URL 在远端可能仍是 404 或旧文件，Issue Form 没在 GitHub 页面上真实提交过（合成 Issue 正文按 GitHub Issue Forms 输出形状解析）。首次启用须 push 并允许 Actions 的 `GITHUB_TOKEN` 写默认分支；分支保护拒绝时 publish 失败。没有 feed 签名/密钥轮换或人工审核队列；信任来自固定 HTTPS GitHub raw、仓库写权限和严格 schema，多账号刷票/仓库或账号被攻破无法完全防住。误举报可通过关闭 Issue 撤销，过期由窗口移除；没有永久黑名单/申诉判决。
+
 ---
 
 ## 5. 怎么验证（比读代码可靠）
@@ -500,6 +556,7 @@ Steam 目录（`D:\steam\steamapps\workshop\content\602960\<id>`）比对 ⇒ **
   （要么加回去，要么删掉）。
 - `docs/release-notes-v0.4.0.md` 是发布正文草稿，可以贴进 Release。
 - 可考虑的新功能：**检查 mod 内部贴图引用**（就是 §6.1 那类「引用了不存在的 `%ModDir%` 文件」的自动体检）。
+- 未做的真实验证：可在能正常访问 Steam 时手动点一次「开始检测」，核对 Steam 当前工坊页面的评论标记与 `parseCommentSection` 的判定是否仍一致（现有测试只注入假 HTML，不联网）。
 - 工作区残留（已被 `.gitignore` 忽略，不会推上去）：`scripts/tmp-twoclick.cjs`、`tc.log`。
 
 ---

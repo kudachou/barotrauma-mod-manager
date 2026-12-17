@@ -1,5 +1,5 @@
 import type { ViewKey } from '../types';
-import { IconAnchor, IconLayers, IconLibrary, IconSave, IconSearch, IconSettings } from './Icons';
+import { IconAnchor, IconLayers, IconLibrary, IconSave, IconSearch, IconSettings, IconShield } from './Icons';
 import { features } from '../features';
 import { t, type TKey } from '../i18n';
 /** labelKey 而不是写死文案：语言一变（App 用 key={lang} 重挂子树）就会重新求值 */
@@ -8,6 +8,7 @@ const ITEMS: { key: ViewKey; labelKey: TKey; icon: (p: { size?: number }) => JSX
   { key: 'browse', labelKey: 'nav.browse', icon: IconSearch },
   { key: 'collections', labelKey: 'nav.collections', icon: IconLayers },
   { key: 'saves', labelKey: 'nav.saves', icon: IconSave },
+  { key: 'security', labelKey: 'nav.security', icon: IconShield },
   { key: 'settings', labelKey: 'nav.settings', icon: IconSettings }
 ];
 

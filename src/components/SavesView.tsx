@@ -28,6 +28,8 @@ function entriesFromSave(s: SaveInfo): { entries: ModlistEntry[]; skipped: strin
   const entries: ModlistEntry[] = [];
   const skipped: string[] = [];
   for (const m of s.mods) {
+    // DLC 是游戏内容包，不写进合集配置；从存档建合集时直接跳过，也不算「已丢失」
+    if (m.dlc || m.mod?.source === 'dlc') continue;
     if (!m.mod) {
       skipped.push(m.name);
       continue;
@@ -386,7 +388,9 @@ export default function SavesView({
                   <div className="row-main">
                     <div className="row-name">{m.name}</div>
                     <div className="row-sub">
-                      {m.mod ? (
+                      {m.dlc || m.mod?.source === 'dlc' ? (
+                        <span className="badge src-dlc">{t('card.source.dlc')}</span>
+                      ) : m.mod ? (
                         <span
                           className={`badge ${m.mod.source === 'local' ? 'src-local' : 'src-workshop'}`}
                         >
