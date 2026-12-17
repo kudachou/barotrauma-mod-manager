@@ -120,8 +120,8 @@
 
 ### 自动更新
 
-装好之后不用再手动下载：每次启动会静默向 GitHub 查一次新版本，有更新时界面顶部出现提示条，
-点「下载更新」→「立即重启安装」即可。也可以在「设置 → 关于与更新」里手动检查。
+- **完整版**：每次启动会静默向 GitHub Releases 查一次新版本，有更新时界面顶部出现提示条，点「下载更新」→「立即重启安装」即可；也可以在「设置 → 关于与更新」里手动检查。
+- **创意工坊版**：不使用 electron-updater；订阅的 Steam 工坊条目下载新版后，程序会在启动时检测条目里的版本标记，提示用其中的安装包覆盖升级。两条渠道互不混用。
 
 ## 安全说明
 
@@ -262,16 +262,18 @@ pnpm app            # 构建界面 + 启动桌面客户端
 | `pnpm dev` | 只跑界面开发服务器（浏览器打开，走内置示例数据） |
 | `pnpm build` | 只构建界面产物到 `dist/` |
 | `pnpm start` | 用已构建的 `dist/` 启动桌面客户端 |
-| `pnpm run pack` | 打包成 NSIS 安装包（输出到 `release/`） |
+| `pnpm run pack:full` | 构建并校验完整版 NSIS 安装包（输出到 `release/`） |
+| `pnpm run pack:workshop` | 构建并校验创意工坊版 NSIS 安装包（输出到 `release-ws/`） |
 
-> 要用 `pnpm run pack`。裸写 `pnpm pack` 会命中 pnpm 自己的内置命令（打 npm 包），不会走打包脚本。
+> 要用上面的 `pnpm run pack:full` / `pnpm run pack:workshop`。裸写 `pnpm pack` 会命中 pnpm 自己的内置命令（打 npm 包）；旧的通用 `pnpm run pack` 也不做两条构建线的产物校验。
 
-打包产物有三个：
+两条构建线共用同一个版本号，产物分目录保存：
 
 ```
-release\barotrauma-mod-manager-setup-<版本>.exe            安装包（发布必传）
-release\latest.yml                                        自动更新清单（发布必传）
-release\barotrauma-mod-manager-setup-<版本>.exe.blockmap   增量更新用（可选）
+release\barotrauma-mod-manager-setup-<版本>.exe             完整版安装包
+release\latest.yml                                         完整版自动更新清单（必传）
+release\barotrauma-mod-manager-setup-<版本>.exe.blockmap    完整版增量更新用（可选）
+release-ws\barotrauma-mod-manager-workshop-setup-<版本>.exe 创意工坊版安装包（没有 latest.yml）
 ```
 
 > `latest.yml` 必须和安装包一起上传，否则客户端更新会 404。`.blockmap` 不上传也能更新，
@@ -283,11 +285,11 @@ release\barotrauma-mod-manager-setup-<版本>.exe.blockmap   增量更新用（�
 <details>
 <summary>发布新版本（给自己看的检查清单）</summary>
 
-1. 改 `package.json` 里的 `version`。**不改版本号客户端不会认为有更新。**
-2. `pnpm run pack` 打包（先确认这个版本号没发布过）。
+1. 改 `package.json` 里的 `version`，并同步 `workshop/bmm-app.json` 和 `workshop/filelist.xml` 的版本。**不改版本号客户端不会认为有更新。**
+2. 先确认这个版本号没发布过，再分别跑 `pnpm run pack:full` 与 `pnpm run pack:workshop`。
 3. 到 GitHub 建 Release，tag 用 `v<版本>`（和 `package.json` 一致）。
-4. 上传 `release\` 里的 `barotrauma-mod-manager-setup-<版本>.exe` 和 `latest.yml`
-   （`.blockmap` 可选，用于增量更新）。
+4. 完整版上传 `release\` 里的 `barotrauma-mod-manager-setup-<版本>.exe`、`latest.yml` 和 `.exe.blockmap`。
+   创意工坊版只上传 `release-ws\barotrauma-mod-manager-workshop-setup-<版本>.exe`；**绝不能上传工坊版的 `latest.yml`**（同名文件会覆盖完整版的更新清单）。
    - ⚠️ **不要勾 `Set as a pre-release`** —— 预发布版本客户端会直接跳过。
 5. release 说明建议**直接把 Markdown 文本粘进正文**（比只挂一个附件链接更容易读）。
 6. 老版本客户端下次启动就会提示更新。
