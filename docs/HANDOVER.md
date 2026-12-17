@@ -3,7 +3,7 @@
 > 这份文档是给「下一个接手的人 / 下一个 AI 对话」看的。目标：读完它就能继续干活，
 > **不需要重新翻代码，也不需要重新推导下面已经验证过的结论**（那些结论都标了证据）。
 >
-> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总）。这些改动已提交并推送到 main（功能提交 `a8ef730`）；社区风险源已部署并完成首次公开流程实测，见 §4.10；随后新增独立的「未开评论区」提醒类别（功能提交 `fab9efa`，已推送到 main，见 §4.11），并将两条构建线统一升到 **0.4.5** 准备发布包；未创建 tag 或 GitHub Release。
+> 最后更新：v0.4.4 之后（DLC 支持、手动安全检查页、检测范围选项、安全页的白名单 / 统计按钮筛选 / 需复核折叠，以及社区风险标记自动汇总）。这些改动已提交并推送到 main（功能提交 `a8ef730`）；社区风险源已部署并完成首次公开流程实测，见 §4.10；随后新增独立的「未开评论区」提醒类别（功能提交 `fab9efa`，已推送到 main，见 §4.11），并将两条构建线统一升到 **0.4.5**，已构建并校验完整版与创意工坊版安装包（版本提交 `20c5e89`）；未创建 tag 或 GitHub Release，上传由用户完成。
 
 ---
 
@@ -12,7 +12,8 @@
 - **是什么**：替换潜渊症（Barotrauma）自带 mod 管理器的桌面工具。Electron 33 + React 18 + TS + Vite 5，无 UI 框架、手写暗色 CSS。
 - **在哪**：仓库 `D:\DSH\barotrauma-mod-manager`（工作区根是 `D:\DSH`，仓库在子目录里）。GitHub：`kudachou/barotrauma-mod-manager`。
 - **现状**：`package.json` 版本 **0.4.5**（待用户上传发布；GitHub 最新已发布仍为 v0.4.4）。**DLC 支持 + 手动安全检查页 + 社区风险标记** 改动已提交并推送到 main（功能提交 `a8ef730`，含 `plugin.assembly` 插件程序集需复核规则、安全页的「已启用 / 未启用」检测范围选项、「安全白名单 / 可点击的高关注与需复核统计筛选 / 每 mod 4 条需复核折叠」、只读 GitHub 社区风险源、内容指纹、手动举报辅助和 GitHub Actions 汇总）。Actions 随后两次自动提交 `community/feed.json`（最新 `1865b93`，工作区已同步且干净）；相关自检通过，见 §4.9–§4.10。随后又实现了独立于静态风险计数的「未开评论区」提醒类别（`test-security-ui.cjs` 172 PASS），已随本次改动提交并推送到 main，见 §4.11。
-- **在做的事**：等用户验收此次改动；**Release 由用户自行推送**。社区 Issue 表单和 workflow 已在 GitHub main 生效，首次公开测试（Issue #1，已关闭清理）的 build/publish 均成功，见 §4.10；上面 §6 仍有之前留下的待用户拍板的问题。
+- **在做的事**：等用户上传 v0.4.5；**Release 由用户自行推送**，助手未创建 tag、Release 或上传任何附件。社区 Issue 表单和 workflow 已在 GitHub main 生效，首次公开测试（Issue #1，已关闭清理）的 build/publish 均成功，见 §4.10；上面 §6 仍有之前留下的待用户拍板的问题。
+- **0.4.5 发布包（已构建，待用户上传）**：`release/barotrauma-mod-manager-setup-0.4.5.exe`（82,151,494 字节，SHA-256 `BFD4D60213F93F4FF8AEB6B5E07694DE67BAB885EDD005A2E49CA7EB04FC566D`）+ `latest.yml` + 同名 `.blockmap`；`release-ws/barotrauma-mod-manager-workshop-setup-0.4.5.exe`（82,146,381 字节，SHA-256 `63DFBBA67332DC3688F40ECBA6621CA02AF866ABAE9205FDD9C2935BBC72E93B`，无 `latest.yml`）。两条 `pack` 脚本均 exit 0、自动校验产物通过；两个 asar 都含独立「未开评论区」代码；工坊上传目录 `release-ws/workshop-upload/item-to-upload/` 已用同一安装包重新汇总，`publication.json` 的 0.4.2 仍是上次线上记录，未改写。
 - **最容易踩的坑**：本机沙箱（§2）和「不许碰游戏真实文件」（§2 末尾）。
 
 ---
